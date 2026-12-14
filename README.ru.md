@@ -72,6 +72,7 @@ itefix fix             # винда
      ```
      потом подожди до 10 минут или выключи и включи ноут. у меня сработало именно это.
    - **app A bad** (B живая или обе битые): свой дамп обратно не пиши. глянь в [firmware/](firmware/), есть ли чистый дамп твоей модели, и бери его (`refresh --ref` если версия та же, `flash` если другая). для твоей модели пока ничего нет: открой issue с выводом `itefix info`, может у кого-то есть.
+   - **`boots slot B first`** в строке `slot table`: тогда живой должна быть B, а не A. те же шаги с `--slots B` (`fix` сам это учитывает). на некоторых загрузчиках битая первая копия не пропускается, вторая не спасает
    - **sums 0x20 more than it should** (или 0x10, 0x40...): это один утёкший бит. чинится из твоего же дампа, когда бит найден, так вернули клаву в [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) и [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9). кидай issue и прикрепи дамп в zip.
    - **slot table not found**: разметка, которую itefix не знает (например Flow Z13 2025). itefix туда писать не будет. тоже кидай issue с выводом info.
 5. **на линуксе можно автопочинку на будущее:**
@@ -112,6 +113,8 @@ itefix fix             # винда
 
 **проверено на железе:** ROG Zephyrus G16 **GU605MI** (2024, ITE8252, прошивка .415). остальные GU605M (GU605MV, GU605MY, GU605MZ, GU605MU) скорее всего такие же.
 
+**другие люди уже починили через itefix:** Zephyrus G14 GA402XV ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1), винда), G14 GA402XZ ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9)), G16 GU603VV ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), винда), G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6), винда, патченый itefix).
+
 **должно работать, сам не проверял:** тот же чип ITE8252 и тот же загрузчик. `itefix info` читает все 47 официальных прошивок клавы асуса для них и обе контрольные суммы сходятся, а kbfw этим же протоколом уже вернул G614PP:
 
 ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614JV, G614JZ, G614PM, G614PP, G614PR, G615JM, G615JMR, G615JPR, G615LM, G615LP, G615LR, G615LW, G634JY, G634JZ, G635LR, G635LW, G635LX, G713PI, G713PU, G713PV, G733PY, G733PZ, G814FM, G814FP, G814JI, G814JU, G814JV, G814JZ, G814PM, G814PP, G815JMR, G815JPR, G815LM, G815LP, G815LR, G815LW, G834JY, G834JZ, G835LR, G835LW, G835LX
@@ -124,7 +127,7 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 
 ## прошивки в репе
 
-в [firmware/](firmware/) лежат официальные прошивки клавы от асуса для 47 моделей Strix и 9 моделей Zephyrus G15 GA503 и дамп GU605 .415 с моего ноута, 100 файлов, `itefix fix` выбирает из них сам. **если itefix починил тебе клаву, скинь мне свой дамп**: проверь через `itefix info`, запакуй в zip, открой issue по шаблону "share a dump" и прикрепи. следующему с такой же моделью не придётся ждать асус.
+в [firmware/](firmware/) лежат официальные прошивки клавы от асуса для 47 моделей Strix и 9 моделей Zephyrus G15 GA503, плюс дампы с живых ноутов: мой GU605 .415, GA402XZ .019 и GU603VV .419 (app B), 102 файла, `itefix fix` выбирает из них сам. **если itefix починил тебе клаву, скинь мне свой дамп**: проверь через `itefix info`, запакуй в zip, открой issue по шаблону "share a dump" и прикрепи. следующему с такой же моделью не придётся ждать асус.
 
 ## ноуты с тем же 048D:89DB
 
@@ -143,7 +146,7 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 | ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | убрали один утёкший бит в app B, `refresh --slots B` |
 | ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | убрали один утёкший бит в app A |
 | ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | поправили бит в B, дописали недописанную A из официального CFU пакета |
-| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | утёкший бит в app B нашёлся на 0x272FF без чистого дампа, фикс выложен |
+| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | убрали один утёкший бит в app B (0x272FF, нашёлся без чистого дампа), `refresh --slots B` |
 | ROG Strix G17 G713QR | [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) | открыто: один утёкший бит в app A, B живая |
 | ROG Zephyrus G14 GA402RJ | [#7](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/7) | открыто |
 | ROG Strix SCAR 15 G533QS | [#5](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/5) | открыто |

@@ -18,7 +18,7 @@ import struct
 import sys
 import time
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 ITE_VID, ITE_PID = 0x048D, 0x89DB
 ASUS_VID = 0x0B05
@@ -760,7 +760,7 @@ def fetch(url):
         return r.read()
 
 
-def repo_dump_for(img, model, get=fetch):
+def repo_dump_for(img, model, get=fetch, slot=0):
     """pick a clean firmware for this chip from firmware/index.json on GitHub.
     same model, same version branch as the chip, same slot table place, and the bootloader + ISP block
     of the file must match the chip (ASUS changed the bootloader between some versions), newest first.
@@ -780,7 +780,8 @@ def repo_dump_for(img, model, get=fetch):
     if not want:
         return None, None
     boot = hashlib.sha256(img[:0x2000]).hexdigest()
-    cands = [e for e in index if e["model"].upper() == want and e.get("app_a", "OK") == "OK"]
+    field = "app_" + "ab"[slot]                # the copy we are going to write has to be clean in the file
+    cands = [e for e in index if e["model"].upper() == want and e.get(field, "OK") == "OK"]
     branches = chip_branches(img)
     if len(branches) > 1:                     # a leak can turn .009 into .409 (0x30 | 0x04)
         say("  your chip has firmware names from more than one branch (." + "xx, .".join(sorted(branches)) +
@@ -843,25 +844,37 @@ def run_fix(chip, yes, get=fetch, backup=True):
     model, version = chip_firmware(img)
 
     say("== step 2: choosing what to write")
-    if slot_ok(img, d["slots"][0])[0]:
-        say("  your own firmware (app A) is still readable and its checksum is fine. writing it back fresh, "
-            "that's exactly what fixed the first laptop.")
-        ref, allow = img, False
+    # repair the copy the chip starts first. on some bootloaders a broken first copy is not skipped
+    # (#4: A bad, B fine, still stuck), and some chips start B (GA402XZ #9, GU603VV #11)
+    first = d["select"] & 1
+    other = 1 - first
+    name, oname = "AB"[first], "AB"[other]
+    if slot_ok(img, d["slots"][first])[0]:
+        say(f"  your own firmware (app {name}, the copy your chip starts first) is still readable and its checksum "
+            "is fine. writing it back fresh, that's exactly what fixed the first laptop.")
+        ref, allow, slot = img, False, first
     else:
-        say(f"  your own app A is damaged. looking for a clean dump of {model or 'your model'} in the repo ...")
-        data, entry = repo_dump_for(img, model, get)
-        if data is None:
+        say(f"  your own app {name} (the copy your chip starts first) is damaged. "
+            f"looking for a clean one for {model or 'your model'} in the repo ...")
+        data, entry = repo_dump_for(img, model, get, slot=first)
+        if data is not None:
+            ref, _ = load_image_bytes(data)
+            if not find_descriptor(ref):
+                die("the downloaded dump has an unknown layout, refusing.", 4)
+            allow, slot = True, first             # verified file: same model and branch, bootloader matches
+            if entry["version"] != version:
+                say(f"  your chip has firmware .{version}, this file is .{entry['version']}. it will be written over.")
+        elif slot_ok(img, d["slots"][other])[0]:
+            say(f"  nothing clean in the repo, but your own app {oname} is fine. writing that one fresh instead. "
+                f"your chip starts {name} first though: if its bootloader doesn't fall back to {oname}, "
+                "this won't help, then open an issue.")
+            ref, allow, slot = img, False, other
+        else:
             die(f"no clean dump for {model or 'this model'} yet. nothing was written. open an issue on "
                 f"https://github.com/{REPO} with the text above, maybe someone can share one.", 4)
-        ref, _ = load_image_bytes(data)
-        if not find_descriptor(ref):
-            die("the downloaded dump has an unknown layout, refusing.", 4)
-        allow = True                          # verified file: same model, bootloader matches the chip
-        if entry["version"] != version:
-            say(f"  your chip has firmware .{version}, this file is .{entry['version']}. it will be written over.")
 
-    chip.writable = set(slot_sectors(d["slots"][0]))
-    sectors = _plan(chip, ref, d, "A", allow_changes=allow)
+    chip.writable = set(slot_sectors(d["slots"][slot]))
+    sectors = _plan(chip, ref, d, "AB"[slot], allow_changes=allow)
     if not yes:
         say(f"\nabout to rewrite the keyboard firmware ({len(sectors)} small blocks, under a minute).")
         say("keep the laptop on the charger and don't close the lid.")
@@ -1110,9 +1123,49 @@ def cmd_selftest(a):
             pass
         finally:
             sys.stderr = err
+
+        # 'fix' path 4: the chip starts app B (GA402XZ, GU603VV), B has a leak, A is broken for good.
+        # the repo has a dump of the same model with A bad and B good: B gets written, A is left alone
+        b_lib = bytearray(ref)
+        b_lib[0x2010:0x2024] = b"FGA00000.TESTB .415\0"
+        b_lib[0x20010:0x20024] = b"FGA00000.TESTB .415\0"
+        b_lib[0x3C048] = 1                                  # starts B first
+        for base, end in ((0x2000, 0x1D7FF), (0x20000, 0x3B7FF)):
+            b_lib[base:base + 2] = b"\0\0"
+            s = (-sum(b_lib[base + 2:end + 1])) & 0xFFFF
+            b_lib[base], b_lib[base + 1] = s >> 8, s & 0xFF
+        b_lib[0x6000:0x6010] = bytes(16)                    # app A broken in the library file too
+        b_lib = bytes(b_lib)
+        d_b = find_descriptor(b_lib)
+        assert d_b["select"] == 1 and not slot_ok(b_lib, d_b["slots"][0])[0] and slot_ok(b_lib, d_b["slots"][1])[0]
+        chip_b = bytearray(b_lib)
+        chip_b[0x30000] |= 0x20 if not chip_b[0x30000] & 0x20 else 0x40      # leak in B
+        bidx = json.dumps([{"model": "TESTB", "version": "415", "file": "TESTB/b.bin", "app_a": "BAD", "app_b": "OK",
+                            "boot_sha256": hashlib.sha256(b_lib[:0x2000]).hexdigest(),
+                            "sha256": hashlib.sha256(b_lib).hexdigest()}]).encode()
+        bget = lambda url: bidx if url.endswith("index.json") else b_lib
+        sim6 = SimChip(chip_b)
+        assert run_fix(Chip(transport=sim6), yes=True, get=bget, backup=False) == 0
+        assert bytes(sim6.mem[0x20000:0x3B800]) == b_lib[0x20000:0x3B800]
+        assert bytes(sim6.mem[0x2000:0x1E000]) == bytes(chip_b[0x2000:0x1E000])      # A not touched
+        assert not [x for x in sim6.erased if x < 0x20000]
+        # same chip, but the library only has a file whose B is bad: must not write anything
+        bidx2 = json.dumps([{"model": "TESTB", "version": "415", "file": "TESTB/b.bin", "app_a": "OK", "app_b": "BAD",
+                             "boot_sha256": hashlib.sha256(b_lib[:0x2000]).hexdigest(),
+                             "sha256": hashlib.sha256(b_lib).hexdigest()}]).encode()
+        sim7 = SimChip(chip_b)
+        err, sys.stderr = sys.stderr, open(os.devnull, "w")
+        try:
+            run_fix(Chip(transport=sim7), yes=True, get=lambda url: bidx2 if url.endswith("index.json") else b_lib,
+                    backup=False)
+            raise AssertionError("fix wrote something without a clean copy of the slot the chip starts")
+        except SystemExit:
+            assert not sim7.erased and not sim7.programmed
+        finally:
+            sys.stderr = err
     finally:
         globals()["say"] = old
-    say("selftest OK: leaks repaired, bootloader and ISP block never touched, foreign data refused, fix works both ways, 0x3FC00 layout and ISP-less images, stays on the chip branch")
+    say("selftest OK: leaks repaired, bootloader and ISP block never touched, foreign data refused, fix works both ways, 0x3FC00 layout and ISP-less images, stays on the chip branch, repairs the copy the chip starts first")
     return 0
 
 

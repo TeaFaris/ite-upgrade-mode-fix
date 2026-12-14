@@ -810,6 +810,16 @@
   "app_b": "OK"
  },
  {
+  "model": "GA402XZ",
+  "version": "019",
+  "file": "GA402XZ/FGA00000.GA402XZ.019.bin",
+  "sha256": "966b488e7461cda4ee8c1c2c165e06669e7fc687e02600d8c20899665562e33a",
+  "boot_sha256": "86265818f89669e81de93d26115a726e3a5d6c33eaca82d18dd0b684e6c2e31a",
+  "source": "dump from a real laptop (#9, #12), one leaked bit in app B fixed, booted",
+  "app_a": "BAD",
+  "app_b": "OK"
+ },
+ {
   "model": "GA503IC",
   "version": "009",
   "file": "asus/GA503IC/FGA01200.GA503IC.009.bin",
@@ -988,6 +998,16 @@
   "source": "ASUS ROG keyboard tool, shared in issue #2",
   "app_a": "OK",
   "app_b": "blank"
+ },
+ {
+  "model": "GU603VV",
+  "version": "419",
+  "file": "GU603VV/FGA00000.GU603VV.419.bin",
+  "sha256": "e536574359acd2b2d8f887ce0a4e64116faf889cd524f6c7be54be5efe8dda35",
+  "boot_sha256": "86265818f89669e81de93d26115a726e3a5d6c33eaca82d18dd0b684e6c2e31a",
+  "source": "dump from a real laptop (#11), one leaked bit in app B fixed, booted",
+  "app_a": "BAD",
+  "app_b": "OK"
  },
  {
   "model": "GU605",

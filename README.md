@@ -72,6 +72,7 @@ it's one python file, no dependencies. the Windows installer gets Python with wi
      ```
      then wait up to 10 minutes or power off and on. that's what fixed mine.
    - **app A bad** (B OK or both bad): don't write your own dump back. check [firmware/](firmware/) for a clean dump of your model and use that one (`refresh --ref` for the same version, `flash` for another one). nothing for your model yet: open an issue with the `itefix info` output, maybe someone has it.
+   - **`boots slot B first`** in the `slot table` line: then B is the copy that has to be good, not A. same steps with `--slots B` (`fix` handles it on its own). on some bootloaders a broken first copy is not skipped, the other one doesn't help
    - **sums 0x20 more than it should** (or 0x10, 0x40...): that's one leaked bit. it can be fixed from your own dump once the bit is found, that's how [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) and [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) got theirs back. issue please, attach the dump as a zip.
    - **slot table not found**: a layout itefix doesn't know (for example the 2025 Flow Z13). itefix won't write to it. issue please, with the info output.
 5. **Linux bonus, auto repair next time:**
@@ -112,6 +113,8 @@ technical details (flash map, checksum, boot flow, protocol): [docs/how-it-works
 
 **tested on real hardware:** ROG Zephyrus G16 **GU605MI** (2024, ITE8252, firmware .415). the other GU605M variants (GU605MV, GU605MY, GU605MZ, GU605MU) are most likely the same.
 
+**fixed with itefix by other people:** Zephyrus G14 GA402XV ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1), Windows), G14 GA402XZ ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9)), G16 GU603VV ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), Windows), G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6), Windows, patched itefix).
+
 **should work, not tested by me:** same ITE8252 chip and same bootloader. `itefix info` reads all 47 official ASUS keyboard images for these and both checksums pass, and kbfw already brought a G614PP back with the same protocol:
 
 ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614JV, G614JZ, G614PM, G614PP, G614PR, G615JM, G615JMR, G615JPR, G615LM, G615LP, G615LR, G615LW, G634JY, G634JZ, G635LR, G635LW, G635LX, G713PI, G713PU, G713PV, G733PY, G733PZ, G814FM, G814FP, G814JI, G814JU, G814JV, G814JZ, G814PM, G814PP, G815JMR, G815JPR, G815LM, G815LP, G815LR, G815LW, G834JY, G834JZ, G835LR, G835LW, G835LX
@@ -124,7 +127,7 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 
 ## firmware in this repo
 
-[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models plus the GU605 .415 dump from my laptop, 100 files, `itefix fix` picks from them automatically. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
+[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models, plus dumps from real laptops: my GU605 .415, GA402XZ .019 and GU603VV .419 (app B), 102 files, `itefix fix` picks from them automatically. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
 
 ## laptops with the same 048D:89DB symptom
 
@@ -143,7 +146,7 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 | ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | cleared one leaked bit in app B, `refresh --slots B` |
 | ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | cleared one leaked bit in app A |
 | ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | fixed one bit in B, rewrote the half written A from the official CFU payload |
-| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | leaked bit in app B found at 0x272FF without a clean dump, fix posted |
+| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | cleared one leaked bit in app B (0x272FF, found without a clean dump), `refresh --slots B` |
 | ROG Strix G17 G713QR | [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) | open: one leaked bit in app A, B fine |
 | ROG Zephyrus G14 GA402RJ | [#7](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/7) | open |
 | ROG Strix SCAR 15 G533QS | [#5](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/5) | open |

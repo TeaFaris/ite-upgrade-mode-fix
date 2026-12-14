@@ -15,8 +15,10 @@ spec.loader.exec_module(itefix)
 FW = os.path.join(ROOT, "firmware")
 PACKAGES = {"206": "ROGNkeyFWupdate V3.8.3.007", "315": "ROGNkeyFWupdate V3.8.3.007",
             "214": "ROGNkeyFWupdate V4.8.3.003", "317": "ROGNkeyFWupdate V4.8.3.003"}
-# official files that came as plain chip images (no $INVENTEC header), by path prefix
-EXTRACTED = {"asus/GA503": "ASUS ROG keyboard tool, shared in issue #2"}
+# where a file came from when it isn't an ASUS $INVENTEC package, by path prefix
+EXTRACTED = {"asus/GA503": "ASUS ROG keyboard tool, shared in issue #2",
+             "GA402XZ/": "dump from a real laptop (#9, #12), one leaked bit in app B fixed, booted",
+             "GU603VV/": "dump from a real laptop (#11), one leaked bit in app B fixed, booted"}
 
 entries = []
 for dirpath, _, files in os.walk(FW):

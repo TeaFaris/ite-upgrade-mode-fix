@@ -7,7 +7,7 @@ two kinds of files here:
 - **`asus/`**: official ASUS keyboard firmware, taken unchanged out of the ASUS "ROG Keyboard Firmware Update" packages (ROGNkeyFWupdate V3.8.3.007 and V4.8.3.003, ASUS support pages, Firmware section). 47 Strix models. plus `asus/GA503*`: official firmware for 9 Zephyrus G15 GA503 models, plain chip images out of the folder the ASUS tool unpacks to `%TEMP%`, shared in [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (all checksums OK, bootloader byte for byte the one on GA401QC and GU603ZW chips, one of them already fixed a GA401QC in [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)). the official updater only runs on Windows, with these files itefix can do the same from Linux
 - **everything else**: dumps from real laptops, for models where ASUS doesn't publish the keyboard firmware (my GU605)
 
-you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix`) reads your chip, and only if your own firmware is broken it downloads a file from here: same model, same version branch (the first digit: .009 and .409 of the same model are two branches, most likely two keyboard variants, never mixed), and the bootloader of the file has to match the bootloader on your chip byte for byte, newest version first. ASUS changed the bootloader between some versions (the 2025 Strix .214 and .317 have different ones), that's why older versions are kept too.
+you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix`) reads your chip, and only if your own firmware is broken it downloads a file from here: same model, same version branch (the first digit: .009 and .409 of the same model are two branches, most likely two keyboard variants, never mixed), and the bootloader of the file has to match the bootloader on your chip byte for byte, newest version first. it repairs the copy your chip starts first (`boots slot A/B first` in `itefix info`), so a file only needs that copy clean. ASUS changed the bootloader between some versions (the 2025 Strix .214 and .317 have different ones), that's why older versions are kept too.
 
 <!-- index:start -->
 | model | firmware | file | source | app A | app B |
@@ -93,6 +93,7 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | G835LR | .317 | [FGA00000.G835LR.317](asus/G835LR/FGA00000.G835LR.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
 | G835LW | .317 | [FGA00000.G835LW.317](asus/G835LW/FGA00000.G835LW.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
 | G835LX | .317 | [FGA00000.G835LX.317](asus/G835LX/FGA00000.G835LX.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
+| GA402XZ | .019 | [FGA00000.GA402XZ.019.bin](GA402XZ/FGA00000.GA402XZ.019.bin) | dump from a real laptop (#9, #12), one leaked bit in app B fixed, booted | BAD | OK |
 | GA503IC | .009 | [FGA01200.GA503IC.009.bin](asus/GA503IC/FGA01200.GA503IC.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GA503IC | .409 | [FGA01200.GA503IC.409.bin](asus/GA503IC/FGA01200.GA503IC.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GA503IE | .009 | [FGA01200.GA503IE.009.bin](asus/GA503IE/FGA01200.GA503IE.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
@@ -111,6 +112,7 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | GA503QR | .409 | [FGA01200.GA503QR.409.bin](asus/GA503QR/FGA01200.GA503QR.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GA503QS | .009 | [FGA01200.GA503QS.009.bin](asus/GA503QS/FGA01200.GA503QS.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GA503QS | .409 | [FGA01200.GA503QS.409.bin](asus/GA503QS/FGA01200.GA503QS.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GU603VV | .419 | [FGA00000.GU603VV.419.bin](GU603VV/FGA00000.GU603VV.419.bin) | dump from a real laptop (#11), one leaked bit in app B fixed, booted | BAD | OK |
 | GU605 | .415 | [FGA00000.GU605.415.bin](GU605/FGA00000.GU605.415.bin) | dump from a real laptop | OK | BAD |
 <!-- index:end -->
 
@@ -119,6 +121,15 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 dumped from my own GU605MI on 2026-11-07 in ISP mode, two passes, identical. app A is exactly what fixed my keyboard.
 
 app B is left as it was in the dump: two leaked bits, bad checksum. I could guess which bits (one of them for sure), but a checksum match doesn't prove the guess, and a wrong B that still passes the checksum is worse than a broken one. with B broken the bootloader can only ever run A, and if A dies the chip goes back to 048D:89DB where you can flash it again. so only app A from this file is used, itefix refuses to write a slot whose checksum is bad.
+
+## GA402XZ .019 and GU603VV .419
+
+both from people whose keyboards came back with itefix. both chips start app B first, and in both the A copy is broken (a different build, way off, looks like an update that never finished). so only B from these files is used:
+
+- **GA402XZ .019** from mooseindex ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9), [#12](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/12)): one leaked bit in B at `0x36C19` (`20` -> `00`), in a run of zeros, same sector as one of mine
+- **GU603VV .419** from madman228-fix ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11)): one leaked bit in B at `0x272FF` (`30` -> `10`), the register in `sethi $r3, #0xf01` that should be `$r1`. found without a clean dump, by lining the code up with every other image in this folder
+
+in both cases the keyboard booted from exactly this B, that's the proof, not the checksum. by hand: `sudo itefix refresh --ref <file> --slots B`.
 
 ## by hand
 
@@ -141,9 +152,11 @@ if itefix fixed your keyboard, or your dump shows app A checksum OK, and your mo
 - **`asus/`**: официальные прошивки клавы от асуса, вытащенные без изменений из асусовских пакетов "ROG Keyboard Firmware Update" (ROGNkeyFWupdate V3.8.3.007 и V4.8.3.003, сайт поддержки асус, раздел Firmware). 47 моделей Strix. плюс `asus/GA503*`: официальные прошивки для 9 моделей Zephyrus G15 GA503, голые образы чипа из папки, куда асусовская утилита распаковывается в `%TEMP%`, скинули в [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (все суммы сходятся, загрузчик побайтно как на чипах GA401QC и GU603ZW, одна из них уже починила GA401QC в [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)). асусовская утилита работает только на винде, с этими файлами itefix делает то же самое из линукса
 - **остальное**: дампы с живых ноутов, для моделей где асус прошивку клавы не выкладывает (мой GU605)
 
-выбирать руками ничего не надо. `sudo itefix fix` (на винде `itefix fix`) читает твой чип и только если твоя прошивка битая, качает файл отсюда: та же модель, та же ветка версии (первая цифра: .009 и .409 одной модели это две ветки, скорее всего два варианта клавы, не смешиваются), и загрузчик в файле должен побайтно совпасть с загрузчиком в чипе, сначала самая новая версия. асус между некоторыми версиями менял загрузчик (у Strix 2025 года .214 и .317 разные), поэтому старые версии тоже лежат.
+выбирать руками ничего не надо. `sudo itefix fix` (на винде `itefix fix`) читает твой чип и только если твоя прошивка битая, качает файл отсюда: та же модель, та же ветка версии (первая цифра: .009 и .409 одной модели это две ветки, скорее всего два варианта клавы, не смешиваются), и загрузчик в файле должен побайтно совпасть с загрузчиком в чипе, сначала самая новая версия. чинит ту копию, с которой стартует чип (`boots slot A/B first` в `itefix info`), так что в файле должна быть чистой только она. асус между некоторыми версиями менял загрузчик (у Strix 2025 года .214 и .317 разные), поэтому старые версии тоже лежат.
 
 **GU605 .415** я сдампил со своего GU605MI 7 ноября 2026 в режиме обновления, два прохода, одинаковые. копия A это ровно то, что починило мою клаву. копию B я оставил как была в дампе: два утёкших бита, контрольная сумма не сходится. какие биты утекли можно угадать (один точно), но сошедшаяся сумма догадку не доказывает, а неправильная B с правильной суммой хуже битой. пока B битая, загрузчик может запустить только A, а если A умрёт, чип вернётся в 048D:89DB и его можно перешить. поэтому из этого файла используется только A.
+
+**GA402XZ .019 и GU603VV .419** от людей, которым itefix вернул клаву. оба чипа стартуют с app B, а копия A у обоих битая (другая сборка, сумма далеко, похоже на недописанное обновление). поэтому из этих файлов берётся только B. GA402XZ от mooseindex ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9), [#12](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/12)): один утёкший бит в B на `0x36C19` (`20` -> `00`). GU603VV от madman228-fix ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11)): один утёкший бит в B на `0x272FF` (`30` -> `10`), регистр в `sethi $r3, #0xf01`, а должен быть `$r1`, нашёлся без чистого дампа сравнением кода со всеми остальными образами отсюда. в обоих случаях клава загрузилась ровно с этой B, это и есть доказательство, а не сумма. руками: `sudo itefix refresh --ref <файл> --slots B`.
 
 **руками:** команды выше. `flash` откажется если загрузчик в файле не такой как в чипе, тогда бери другую версию своей модели. если версия та же что в чипе, вместо `flash` можно `refresh --ref`.
 

@@ -59,7 +59,7 @@ itefix fix             # винда
 ## что делать если у тебя так же
 
 1. **проверь что это оно.** `itefix status` должен сказать что контроллер висит в ITE Upgrade Mode (048D:89DB).
-2. **сначала скучное и безопасное.** полностью выключи, вытащи зарядку, зажми питание на 60 секунд. обнови биос. если на сайте ASUS для твоей точной модели есть "ROG Keyboard Firmware Update tool" (раздел Firmware), запусти его в винде. у Strix G614 / G814 / G634 / G834 / G713 / G733 и Flow Z13 GZ302 он есть. у Zephyrus G16 GU605 нету, поэтому я тут и оказался.
+2. **сначала скучное и безопасное.** полностью выключи, вытащи зарядку, зажми питание на 60 секунд. обнови биос. если на сайте ASUS для твоей точной модели есть "ROG Keyboard Firmware Update tool" (раздел Firmware), запусти его в винде. у Strix G614 / G814 / G634 / G834 / G713 / G733 и Flow Z13 GZ302 он есть. у Zephyrus G16 GU605 нету, поэтому я тут и оказался. если утилита отваливается с `GetASUSDevice fail`, попробуй трюк с реестром из [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (прописать свою версию прошивки в `HKLM\SOFTWARE\ASUS\Nkey_info`, "FW version"), так вернули GA503QR.
 3. **сразу сдампи чип.** это только чтение, ничего не ломает:
    ```
    sudo itefix dump -o mykeyboard.bin
@@ -72,7 +72,8 @@ itefix fix             # винда
      ```
      потом подожди до 10 минут или выключи и включи ноут. у меня сработало именно это.
    - **app A bad** (B живая или обе битые): свой дамп обратно не пиши. глянь в [firmware/](firmware/), есть ли чистый дамп твоей модели, и бери его (`refresh --ref` если версия та же, `flash` если другая). для твоей модели пока ничего нет: открой issue с выводом `itefix info`, может у кого-то есть.
-   - **slot table not found**: другое поколение контроллера (например ITE8259 во Flow Z13 2025). itefix туда писать не будет. тоже кидай issue с выводом info.
+   - **sums 0x20 more than it should** (или 0x10, 0x40...): это один утёкший бит. чинится из твоего же дампа, когда бит найден, так вернули клаву в [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) и [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9). кидай issue и прикрепи дамп в zip.
+   - **slot table not found**: разметка, которую itefix не знает (например Flow Z13 2025). itefix туда писать не будет. тоже кидай issue с выводом info.
 5. **на линуксе можно автопочинку на будущее:**
    ```
    sudo itefix install-auto --ref mykeyboard.bin
@@ -88,7 +89,8 @@ itefix fix             # винда
 - `refresh` принимает только разницу похожую на утечку заряда (бит 0 читается как 1) между чипом и твоим дампом. если что-то другое, останавливается до записи
 - каждый сектор: стереть, проверить что пустой, записать, прочитать обратно, сравнить. 4 попытки на сектор
 - если загрузчик на чипе не совпадает с дампом, писать тоже откажется. так что прошивку от другой версии случайно не зальёшь
-- запись проверял на своём GU605MI под линуксом. виндовую часть проверял только что запускается и видит устройства (под Wine), реальный чип из под винды не шил. лайв флешка с линуксом надёжнее
+- `fix` берёт файл только той же ветки версии, что на чипе: .0xx остаётся .0xx, .4xx остаётся .4xx. асус кладёт обе рядом для одной модели с одинаковым загрузчиком, похоже это разные варианты клавы, а не старая и новая
+- запись проверял на своём GU605MI под линуксом. с тех пор люди чинили и из винды ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1) GA402XV, [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6) GA401QC), так что виндовая часть на железе работает. я бы всё равно брал лайв флешку с линуксом
 - ноут на зарядке и крышку пока пишет не закрывать
 
 `itefix selftest` гоняет всю логику записи на симуляции чипа, без железа.
@@ -116,11 +118,13 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 
 официальные прошивки клавы от асуса для всех них лежат в [firmware/asus/](firmware/), без изменений из асусовских пакетов "ROG Keyboard Firmware Update". так что даже если прошивка в чипе совсем мёртвая, `itefix fix` сам скачает нужный файл и запишет обратно, и из линукса тоже, где асусовская утилита не работает. версию берёт ту, у которой загрузчик совпадает с твоим чипом.
 
-**не поддерживается:** платформа ITE8259: ROG Flow Z13 GZ302 (2025) и, судя по посту на реддите, Zephyrus M16 GU603ZW. там другая разметка флешки, itefix её не узнаёт и писать отказывается, ничего не сломается. старые GL703VD / GL502VMK: неизвестно.
+**Zephyrus 2021-2022, таблица слотов на 0x3FC00:** прошивки `FGA01200` / `FGA01300`, в строках чипа `ITE8259` (GA401Q, GA503, GA402R, GU603Z). загрузчик тот же, просто таблица лежит в конце чипа, а app B пустая. нашёл puneethsaiN в [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6). люди уже починили через itefix или руками: G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)), M16 GU603ZW ([#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8)). официальные прошивки асуса для GA503 (IC, IE, IH, IM, QC, QE, QM, QR, QS, .009 и .409) лежат в [firmware/asus/](firmware/), вытащены из асусовской утилиты, скинули в [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2).
+
+**не поддерживается:** ROG Flow Z13 GZ302 (2025): itefix не узнаёт разметку и писать отказывается, ничего не сломается. ProArt P16 H7606WI: таблица на 0x31830, itefix там не ищет, починили руками в [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3). старые GL703VD / GL502VMK: неизвестно.
 
 ## прошивки в репе
 
-в [firmware/](firmware/) лежат официальные прошивки клавы от асуса для 47 моделей Strix и дамп GU605 .415 с моего ноута, 82 файла, `itefix fix` выбирает из них сам. **если itefix починил тебе клаву, скинь мне свой дамп**: проверь через `itefix info`, запакуй в zip, открой issue по шаблону "share a dump" и прикрепи. следующему с такой же моделью не придётся ждать асус.
+в [firmware/](firmware/) лежат официальные прошивки клавы от асуса для 47 моделей Strix и 9 моделей Zephyrus G15 GA503 и дамп GU605 .415 с моего ноута, 100 файлов, `itefix fix` выбирает из них сам. **если itefix починил тебе клаву, скинь мне свой дамп**: проверь через `itefix info`, запакуй в zip, открой issue по шаблону "share a dump" и прикрепи. следующему с такой же моделью не придётся ждать асус.
 
 ## ноуты с тем же 048D:89DB
 
@@ -133,6 +137,16 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 | ROG Flow Z13 GZ302EA | issue в bazzite | официальный ROG Keyboard Firmware Update tool |
 | ROG GL703VD | GitHub + гайд на iFixit | официальная утилита с переименованной прошивкой GL703GE |
 | ROG GL502VMK | issue в kbfw | kbfw с дополнительным стиранием |
+| ROG Zephyrus G15 GA503QR | [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) | официальная утилита, после записи `Nkey_info` в реестр |
+| ROG Zephyrus G14 GA401QC | [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6) | app A из официальной GA503QC .009 (загрузчик тот же) |
+| ROG Zephyrus G14 GA402XV | [#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1) | перезаписали один сектор с утёкшим битом, из винды |
+| ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | убрали один утёкший бит в app B, `refresh --slots B` |
+| ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | убрали один утёкший бит в app A |
+| ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | поправили бит в B, дописали недописанную A из официального CFU пакета |
+| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | открыто: один утёкший бит в app B, пока не нашли |
+| ROG Strix G17 G713QR | [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) | открыто: один утёкший бит в app A, B живая |
+| ROG Zephyrus G14 GA402RJ | [#7](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/7) | открыто |
+| ROG Strix SCAR 15 G533QS | [#5](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/5) | открыто |
 
 если твоей модели нет, открой issue, добавлю.
 

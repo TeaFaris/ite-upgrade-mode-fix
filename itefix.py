@@ -18,7 +18,7 @@ import struct
 import sys
 import time
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 ITE_VID, ITE_PID = 0x048D, 0x89DB
 ASUS_VID = 0x0B05
@@ -63,8 +63,9 @@ def load_image(path):
 
 def find_descriptor(img):
     """App slot table: 2 x [start, end, base] (LE u32), then u8 slot select, u8, u16 chip id.
-    Seen at 0x3C030 (GU605 .415) and 0x3C400 (Strix G614 images)."""
-    for off in range(0x3C000, 0x3D000, 2):
+    Seen at 0x3C030 (GU605 .415), 0x3C400 (Strix G614 images) and 0x3FC00 (Zephyrus 2021-2022:
+    GA401QC, GA503, GU603ZW, platforms FGA01200 / FGA01300, app B blank. found by puneethsaiN, issue #6)."""
+    for off in range(0x3C000, CHIP_SIZE - 0x18, 2):
         s0, e0, b0, s1, e1, b1 = struct.unpack_from("<6I", img, off)
         if b0 == 0x2000 and s0 == b0 + 2 and b1 == 0x20000 and s1 == b1 + 2 \
                 and 0x4000 < e0 < ISP_BLOCK[0] and 0x22000 < e1 < 0x3C000:
@@ -118,6 +119,11 @@ def describe(img, label=""):
         blank = img[slot[2]:slot[1] + 1] == b"\xff" * (slot[1] + 1 - slot[2])
         state = "blank" if blank else ("checksum OK" if ok else f"checksum BAD (stored {stored:#06x}, calc {calc:#06x})")
         say(f"  app {name}      : {slot[2]:#07x}-{slot[1]:#07x}  {state}")
+        if not blank and not ok:
+            extra = (stored - calc) & 0xFFFF
+            if 0 < extra < 0x100:
+                say(f"               sums {extra:#x} more than it should. leaks (0 -> 1) only ever add, "
+                    f"so that looks like {bin(extra).count('1')} leaked bit(s), not a different firmware")
     return d
 
 
@@ -569,7 +575,21 @@ def _plan(chip, ref, d, slots, allow_changes):
     boot = chip.read_range(0, 0x2000)
     isp = chip.read_range(*ISP_BLOCK)
     bad_protected = []
-    for lo, data in ((0, boot), (ISP_BLOCK[0], isp)):
+    parts = [(0, boot), (ISP_BLOCK[0], isp)]
+    if isp_blank(ref):
+        # Official ASUS packages carry no ISP block (it is factory programmed), so there is
+        # nothing to compare it with. Compensate with stricter checks on what we can compare.
+        say("  note: the reference has no ISP block (official ASUS image). Not compared, never written.")
+        if b"ITE82" not in isp:
+            die("the ISP block on the chip looks blank or foreign, so there would be no way back "
+                "if the new app fails. Nothing written.", 4)
+        tbl = d["offset"]
+        if chip.read_range(tbl, tbl + 0x1C) != ref[tbl:tbl + 0x1C]:
+            die(f"the slot table at {tbl:#x} on the chip differs from the reference. Other layout or "
+                "firmware generation. Nothing written.", 4)
+        say(f"  slot table at {tbl:#x} on the chip is identical to the reference.")
+        parts = [(0, boot)]
+    for lo, data in parts:
         for off in range(0, len(data), SECTOR):
             c = leak_class(data[off:off + SECTOR], ref[lo + off:lo + off + SECTOR])
             if c:
@@ -609,6 +629,7 @@ def _plan(chip, ref, d, slots, allow_changes):
 
 def _write(chip, ref, sectors):
     say(f"== writing {len(sectors)} sectors")
+    prot0 = chip.read_range(0, 0x2000) + chip.read_range(*ISP_BLOCK)
     t, failed = time.time(), []
     for i, s in enumerate(sectors, 1):
         if not chip.write_sector(s, ref[s:s + SECTOR]):
@@ -619,7 +640,9 @@ def _write(chip, ref, sectors):
     bad = [s for s in sectors if chip.read_sector(s) != ref[s:s + SECTOR]]
     prot = chip.read_range(0, 0x2000) + chip.read_range(*ISP_BLOCK)
     say(f"  written sectors : {'OK' if not bad else 'MISMATCH ' + ', '.join(hex(s) for s in bad[:8])}")
-    say(f"  bootloader + ISP block untouched: {'yes' if prot == ref[:0x2000] + ref[ISP_BLOCK[0]:ISP_BLOCK[1]] else 'they differ from the reference (they did before too)'}")
+    say(f"  bootloader + ISP block untouched: {'yes' if prot == prot0 else 'NO, THEY CHANGED. Do not power off, report this.'}")
+    if prot != prot0:
+        return 6
     if bad or failed:
         say("some sectors failed. Run the same command again, nothing is lost while the ISP block is alive.")
         return 5
@@ -684,12 +707,33 @@ FW_BASE = f"https://raw.githubusercontent.com/{REPO}/main/firmware/"
 
 
 def chip_firmware(img):
-    """('GU605', '415') from the FGA name stored in the chip, or (None, None)"""
+    """('GU605', '415') from the FGA name stored in the chip, or (None, None).
+    some 2021 Strix store '$8252$' instead of the model name: then (None, '316')."""
+    version = None
     for _, name in strings_at(img, b"FGA"):
         parts = [p.strip() for p in name.split(".")]
         if len(parts) == 3 and parts[1] and parts[2].isdigit():
-            return parts[1], parts[2]
-    return None, None
+            if parts[1].isalnum():
+                return parts[1], parts[2]
+            version = version or parts[2]
+    return None, version
+
+
+def chip_branches(img):
+    """first digit of every FGA version on the chip ('0' for .009, '4' for .409).
+    ASUS ships .0xx and .4xx of the same model side by side with the same bootloader, and the config
+    record at 0x3C030 has a matching byte (00 / 04). versions go up inside a branch (.007 -> .009,
+    .416 -> .419), so a branch looks like a keyboard variant, not an older or newer build."""
+    out = set()
+    for _, name in strings_at(img, b"FGA"):
+        parts = [p.strip() for p in name.split(".")]
+        if len(parts) == 3 and len(parts[2]) == 3 and parts[2].isdigit():
+            out.add(parts[2][0])
+    return out
+
+
+def isp_blank(img):
+    return img[ISP_BLOCK[0]:ISP_BLOCK[1]] == b"\xff" * (ISP_BLOCK[1] - ISP_BLOCK[0])
 
 
 def user_home():
@@ -718,8 +762,9 @@ def fetch(url):
 
 def repo_dump_for(img, model, get=fetch):
     """pick a clean firmware for this chip from firmware/index.json on GitHub.
-    same model, and the bootloader + ISP block of the file must match the chip
-    (ASUS changed the bootloader between some versions), newest version first."""
+    same model, same version branch as the chip, same slot table place, and the bootloader + ISP block
+    of the file must match the chip (ASUS changed the bootloader between some versions), newest first.
+    official images without an ISP block (GA503) are compared on the bootloader only, _plan checks the rest."""
     import json
     import re
     try:
@@ -736,7 +781,25 @@ def repo_dump_for(img, model, get=fetch):
         return None, None
     boot = hashlib.sha256(img[:0x2000]).hexdigest()
     cands = [e for e in index if e["model"].upper() == want and e.get("app_a", "OK") == "OK"]
+    branches = chip_branches(img)
+    if len(branches) > 1:                     # a leak can turn .009 into .409 (0x30 | 0x04)
+        say("  your chip has firmware names from more than one branch (." + "xx, .".join(sorted(branches)) +
+            "xx), maybe a leaked bit in a name. not guessing.")
+        return None, None
+    if branches:
+        other = [e for e in cands if e["version"][0] not in branches]
+        cands = [e for e in cands if e["version"][0] in branches]
+        if other and not cands:
+            say(f"  the repo has {want} only as " + ", ".join("." + e["version"] for e in other) +
+                f", your chip runs .{'/'.join(sorted(branches))}xx. that's another branch (most likely another "
+                "keyboard variant), not using it")
+    else:
+        cands = [e for e in cands if e.get("boot_sha256") == boot]
+        if len({e["version"][0] for e in cands}) > 1:
+            say("  can't read which firmware branch your chip runs, and the repo has more than one. not guessing.")
+            return None, None
     cands.sort(key=lambda e: (e.get("boot_sha256") != boot, -int(e["version"])))
+    mine = find_descriptor(img)
     for entry in cands:
         say(f"  trying {entry['model']} firmware .{entry['version']} ({entry.get('source', '')}) ...")
         try:
@@ -748,7 +811,14 @@ def repo_dump_for(img, model, get=fetch):
             say("    downloaded file is damaged (sha256 mismatch), skipping")
             continue
         ref, _ = load_image_bytes(data)
-        bad = [o for o in list(range(0, 0x2000, SECTOR)) + list(range(*ISP_BLOCK, SECTOR))
+        theirs = find_descriptor(ref)
+        if not mine or not theirs or theirs["offset"] != mine["offset"]:
+            say("    its slot table is somewhere else than on your chip, skipping")
+            continue
+        protected = list(range(0, 0x2000, SECTOR))
+        if not isp_blank(ref):                # official GA503 images come without the ISP block
+            protected += list(range(*ISP_BLOCK, SECTOR))
+        bad = [o for o in protected
                if (c := leak_class(img[o:o + SECTOR], ref[o:o + SECTOR])) and c[0] == "other"]
         if bad:
             say("    its bootloader is a different build than the one on your chip, skipping")
@@ -985,9 +1055,64 @@ def cmd_selftest(a):
         assert run_fix(Chip(transport=sim4), yes=True, get=get, backup=False) == 0
         assert bytes(sim4.mem[0x2000:0x1D800]) == ref2[0x2000:0x1D800]
         assert bytes(sim4.mem[:0x2000]) == bytes(broken[:0x2000])
+
+        # 'fix' path 3: Zephyrus 2021-22 layout, table at 0x3FC00, app B blank. the repo has official
+        # images without an ISP block, .009 and a newer .409 with the same bootloader: must stay on .0xx
+        def zeph(version, seed):
+            z = bytearray(ref)
+            z[0x3C000:0x40000] = b"\xff" * 0x4000
+            z[0x20000:0x3C000] = b"\xff" * 0x1C000
+            r = random.Random(seed)
+            z[0x3000:0x1D000] = bytes(r.getrandbits(8) for _ in range(0x1A000))
+            z[0x1E100:0x1E10B] = b"ITE8297-BBK"
+            name = f"FGA01200.TESTQ.{version}".encode() + b"\0"
+            z[0x2010:0x2010 + len(name)] = name
+            z[0x3C000:0x3C000 + len(name)] = name
+            struct.pack_into("<6I", z, 0x3FC00, 0x2002, 0x1DFFF, 0x2000, 0x20002, 0x3BFFF, 0x20000)
+            z[0x3FC18] = 0
+            struct.pack_into("<H", z, 0x3FC1A, 0x19B6)
+            z[0x2000:0x2002] = b"\0\0"
+            s = (-sum(z[0x2002:0x1E000])) & 0xFFFF
+            z[0x2000], z[0x2001] = s >> 8, s & 0xFF
+            return z
+        chip_z = zeph("009", 7)
+        d_z = find_descriptor(bytes(chip_z))
+        assert d_z and d_z["offset"] == 0x3FC00 and slot_ok(bytes(chip_z), d_z["slots"][0])[0]
+        o009, o409 = bytes(zeph("009", 8)), zeph("409", 9)
+        o009 = o009[:ISP_BLOCK[0]] + b"\xff" * 0x2000 + o009[ISP_BLOCK[1]:]
+        o409[ISP_BLOCK[0]:ISP_BLOCK[1]] = b"\xff" * 0x2000
+        o409 = bytes(o409)
+        chip_z[0x7000] |= 0x10 if not chip_z[0x7000] & 0x10 else 0x20     # app A now broken
+        zboot = hashlib.sha256(bytes(chip_z[:0x2000])).hexdigest()
+        zidx = json.dumps([
+            {"model": "TESTQ", "version": "409", "file": "TESTQ/409.bin", "boot_sha256": zboot,
+             "sha256": hashlib.sha256(o409).hexdigest()},
+            {"model": "TESTQ", "version": "009", "file": "TESTQ/009.bin", "boot_sha256": zboot,
+             "sha256": hashlib.sha256(o009).hexdigest()}]).encode()
+        zfiles = {"TESTQ/409.bin": o409, "TESTQ/009.bin": o009}
+        zget = lambda url: zidx if url.endswith("index.json") else zfiles[url.split("firmware/")[1]]
+        two = bytearray(chip_z)
+        two[0x3C00F] = ord("4")                       # name record .009 -> .409, like a leaked bit
+        assert repo_dump_for(bytes(two), "TESTQ", zget) == (None, None)
+        sim5 = SimChip(chip_z)
+        assert run_fix(Chip(transport=sim5), yes=True, get=zget, backup=False) == 0
+        assert bytes(sim5.mem[0x2000:0x1E000]) == o009[0x2000:0x1E000]
+        assert bytes(sim5.mem[:0x2000]) == bytes(chip_z[:0x2000])
+        assert bytes(sim5.mem[ISP_BLOCK[0]:ISP_BLOCK[1]]) == bytes(chip_z[ISP_BLOCK[0]:ISP_BLOCK[1]])
+        # same image, but the chip has no ISP block left: no way back, must refuse
+        no_isp = bytearray(chip_z)
+        no_isp[ISP_BLOCK[0]:ISP_BLOCK[1]] = b"\xff" * 0x2000
+        err, sys.stderr = sys.stderr, open(os.devnull, "w")
+        try:
+            _plan(Chip(transport=SimChip(no_isp)), o009, d_z, "A", allow_changes=True)
+            raise AssertionError("flash without an ISP block on the chip was not refused")
+        except SystemExit:
+            pass
+        finally:
+            sys.stderr = err
     finally:
         globals()["say"] = old
-    say("selftest OK: leaks repaired, bootloader and ISP block never touched, foreign data refused, fix works both ways")
+    say("selftest OK: leaks repaired, bootloader and ISP block never touched, foreign data refused, fix works both ways, 0x3FC00 layout and ISP-less images, stays on the chip branch")
     return 0
 
 

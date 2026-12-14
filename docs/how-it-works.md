@@ -70,6 +70,16 @@ the app itself only jumps to the ISP block on HID command `0x09` from the host (
 
 the ISP block reads slowly enough that weak cells still come out right. so a dump made in ISP mode can be cleaner than what the bootloader sees at boot. that's the whole trick: dump, verify the checksum on the PC, write the same bytes back so every cell gets a full charge again.
 
+## other laptops (from the issues)
+
+people sent dumps and results for models I don't have. what we know so far:
+
+- **Zephyrus 2021-2022** (`FGA01200`: GA401Q, GA503, `FGA01300`: GA402R, GU603Z, `ITE8259` in the strings): same `IT8297-BOOT-V1.1` bootloader build, byte for byte. slot table at `0x3FC00`, apps end at `0x1DFFF` / `0x3BFFF`, app B is empty (all FF), the chip id field says `0x19B6`. found by puneethsaiN in [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6). the official GA503 images ([#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2)) come without the ISP block, `0x1E000-0x1FFFF` is FF, probably programmed at the factory. itefix never writes there anyway, it only checks that the chip still has one
+- **version branches.** on these the config record at `0x3C030` has a byte equal to the first digit of the version: `00` in GA503QR .009, `04` in .409 and in GU603ZW .404. the ASUS tool carries both branches for every GA503 model with the same bootloader, and versions go up inside one branch (.007 to .009, .416 to .419). so a branch looks like a keyboard variant, not older vs newer. itefix never writes another branch
+- **the fallback to the other copy isn't the same everywhere.** on my GU605 a bad slot means the bootloader tries the other one. but [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) (G713QR: A bad, B OK, table says A first) stays stuck, and [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) (H7606WI) only came back when A was complete again, even with B fixed and selected. [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) (GA402XZ) did boot from a fixed B with A still broken. so don't count on the second copy
+- **ProArt P16 H7606WI**: ITE8252, slot table at `0x31830`, app A ends at `0x137FF`. the official image is `H7606WI_REG.payload.bin` in the ASUS Component Firmware Update package that Windows installs
+- **leak spots.** GU605 `0x36C60` and GA402XZ `0x36C19`: both app B, both the `0x20` bit, both in a run of zeros, same sector. coincidence or a weak spot, don't know yet
+
 ## ISP protocol
 
 HID feature reports, report id 0, 64 byte payload. same as the official "ROG Keyboard Firmware Update" tool, worked out by [fosfuchs/kbfw](https://github.com/fosfuchs/kbfw).

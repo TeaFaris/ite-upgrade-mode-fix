@@ -15,6 +15,8 @@ spec.loader.exec_module(itefix)
 FW = os.path.join(ROOT, "firmware")
 PACKAGES = {"206": "ROGNkeyFWupdate V3.8.3.007", "315": "ROGNkeyFWupdate V3.8.3.007",
             "214": "ROGNkeyFWupdate V4.8.3.003", "317": "ROGNkeyFWupdate V4.8.3.003"}
+# official files that came as plain chip images (no $INVENTEC header), by path prefix
+EXTRACTED = {"asus/GA503": "ASUS ROG keyboard tool, shared in issue #2"}
 
 entries = []
 for dirpath, _, files in os.walk(FW):
@@ -31,12 +33,14 @@ for dirpath, _, files in os.walk(FW):
             print(f"skip {rel}: layout or name not recognized")
             continue
         official = raw[:len(itefix.FGA_HEADER)] == itefix.FGA_HEADER
-        slots = ["OK" if itefix.slot_ok(img, s)[0] else "BAD" for s in d["slots"]]
+        slots = ["blank" if img[s[2]:s[1] + 1].count(0xFF) == s[1] + 1 - s[2]
+                 else "OK" if itefix.slot_ok(img, s)[0] else "BAD" for s in d["slots"]]
+        extracted = next((v for k, v in EXTRACTED.items() if rel.startswith(k)), None)
         entries.append({
             "model": model, "version": version, "file": rel,
             "sha256": hashlib.sha256(raw).hexdigest(),
             "boot_sha256": hashlib.sha256(img[:0x2000]).hexdigest(),
-            "source": f"ASUS {PACKAGES.get(version, 'package')}" if official else "dump from a real laptop",
+            "source": extracted or (f"ASUS {PACKAGES.get(version, 'package')}" if official else "dump from a real laptop"),
             "app_a": slots[0], "app_b": slots[1],
         })
 

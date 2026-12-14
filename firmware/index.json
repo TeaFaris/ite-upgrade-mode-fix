@@ -810,6 +810,186 @@
   "app_b": "OK"
  },
  {
+  "model": "GA503IC",
+  "version": "009",
+  "file": "asus/GA503IC/FGA01200.GA503IC.009.bin",
+  "sha256": "0f2dbe4dd4898a1f29ddaef12ed858e61fa651681702967aa5e70734c87edfd2",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503IC",
+  "version": "409",
+  "file": "asus/GA503IC/FGA01200.GA503IC.409.bin",
+  "sha256": "686ab7edb45cf31c6a42862f068cab49805d275ec03392066876f66b6f7a8ade",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503IE",
+  "version": "009",
+  "file": "asus/GA503IE/FGA01200.GA503IE.009.bin",
+  "sha256": "72b2a1f4eef2069731f55c750e846f2543b00618adfdc6eb1003d0b6d516ef4e",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503IE",
+  "version": "409",
+  "file": "asus/GA503IE/FGA01200.GA503IE.409.bin",
+  "sha256": "853bbbcd4707a1330749a208278e180ae524b5119f87b9ceae1a7d316255c607",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503IH",
+  "version": "009",
+  "file": "asus/GA503IH/FGA01200.GA503IH.009.bin",
+  "sha256": "ede982176a454e66aa79526451c29b0f8f7a48a8a7ea7f1080067c3100c5040e",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503IH",
+  "version": "409",
+  "file": "asus/GA503IH/FGA01200.GA503IH.409.bin",
+  "sha256": "8423bcfc62bd7298842d945c9a5cdcbc30461d3c8751c3bcc30242cb2d793a6f",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503IM",
+  "version": "009",
+  "file": "asus/GA503IM/FGA01200.GA503IM.009.bin",
+  "sha256": "91d06e60e2fa478e6f2aebfeeca19444951f08573c96b33f743d3ab6d7b0c2d6",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503IM",
+  "version": "409",
+  "file": "asus/GA503IM/FGA01200.GA503IM.409.bin",
+  "sha256": "90711460ae205ecf0c04c80bf42956b3f60d431ddfbaf555e556fd147988e2e3",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QC",
+  "version": "009",
+  "file": "asus/GA503QC/FGA01200.GA503QC.009.bin",
+  "sha256": "dd5bc47f305c73a79156edb671a3e1b9bbd6b8a620dcbd67d1657e545dc35025",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QC",
+  "version": "409",
+  "file": "asus/GA503QC/FGA01200.GA503QC.409.bin",
+  "sha256": "39ffca0663b9aeb9832d25b6c90c0c6686a1efc2b0523ee751d1052754afc1cb",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QE",
+  "version": "009",
+  "file": "asus/GA503QE/FGA01200.GA503QE.009.bin",
+  "sha256": "fa803c4ffe3ee3af3cfd46c5bea20ba7701c1b1132162cbece97f1e610523821",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QE",
+  "version": "409",
+  "file": "asus/GA503QE/FGA01200.GA503QE.409.bin",
+  "sha256": "2d26c51c69176ae21c92beca95e387a004f838accf47c88c6de756f25a47cbf7",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QM",
+  "version": "009",
+  "file": "asus/GA503QM/FGA01200.GA503QM.009.bin",
+  "sha256": "edfdbd92c04abbd98645794adffadf78718e7d1b439327f460eb27af2c82d612",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QM",
+  "version": "409",
+  "file": "asus/GA503QM/FGA01200.GA503QM.409.bin",
+  "sha256": "d393912f13d9f720f362cc563f71543e138f1f0302e33b4b9f36a710375ac943",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QR",
+  "version": "009",
+  "file": "asus/GA503QR/FGA01200.GA503QR.009.bin",
+  "sha256": "2216a605292c2d5602df69a3db0e6f59e6adf032a5ae4082d825ebb383eabc70",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QR",
+  "version": "409",
+  "file": "asus/GA503QR/FGA01200.GA503QR.409.bin",
+  "sha256": "a8ba7c9b232d85dd8142aaa4530e1942ef7ed59ca8f5181d81d14d5576d1c4e3",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QS",
+  "version": "009",
+  "file": "asus/GA503QS/FGA01200.GA503QS.009.bin",
+  "sha256": "4627c5ca77392689b3e807e3e1283f36c4a040d4ce091bec5c40ae818abbbf0f",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
+  "model": "GA503QS",
+  "version": "409",
+  "file": "asus/GA503QS/FGA01200.GA503QS.409.bin",
+  "sha256": "6e7ed9bf9d9068d1f26fc9f6db3f49c9ced930318e356191ad1d52e9ee402493",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "ASUS ROG keyboard tool, shared in issue #2",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
   "model": "GU605",
   "version": "415",
   "file": "GU605/FGA00000.GU605.415.bin",

@@ -59,7 +59,7 @@ it's one python file, no dependencies. the Windows installer gets Python with wi
 ## what to do if you have this
 
 1. **check it's the same thing.** `itefix status` should say the controller is stuck in ITE Upgrade Mode (048D:89DB).
-2. **try the boring safe stuff first.** full shutdown, unplug the charger, hold power 60 s. update BIOS. if ASUS has a "ROG Keyboard Firmware Update tool" for your exact model on its support page (Firmware section), run it in Windows. Strix G614 / G814 / G634 / G834 / G713 / G733 and Flow Z13 GZ302 have one. Zephyrus G16 GU605 doesn't, that's why I ended up here.
+2. **try the boring safe stuff first.** full shutdown, unplug the charger, hold power 60 s. update BIOS. if ASUS has a "ROG Keyboard Firmware Update tool" for your exact model on its support page (Firmware section), run it in Windows. Strix G614 / G814 / G634 / G834 / G713 / G733 and Flow Z13 GZ302 have one. Zephyrus G16 GU605 doesn't, that's why I ended up here. if the tool quits with `GetASUSDevice fail`, try the registry trick from [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (put your firmware version in `HKLM\SOFTWARE\ASUS\Nkey_info`, "FW version"), that got a GA503QR back.
 3. **dump the chip now.** this is read only and safe:
    ```
    sudo itefix dump -o mykeyboard.bin
@@ -72,7 +72,8 @@ it's one python file, no dependencies. the Windows installer gets Python with wi
      ```
      then wait up to 10 minutes or power off and on. that's what fixed mine.
    - **app A bad** (B OK or both bad): don't write your own dump back. check [firmware/](firmware/) for a clean dump of your model and use that one (`refresh --ref` for the same version, `flash` for another one). nothing for your model yet: open an issue with the `itefix info` output, maybe someone has it.
-   - **slot table not found**: different controller generation (for example ITE8259 in the 2025 Flow Z13). itefix won't write to it. issue please, with the info output.
+   - **sums 0x20 more than it should** (or 0x10, 0x40...): that's one leaked bit. it can be fixed from your own dump once the bit is found, that's how [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) and [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) got theirs back. issue please, attach the dump as a zip.
+   - **slot table not found**: a layout itefix doesn't know (for example the 2025 Flow Z13). itefix won't write to it. issue please, with the info output.
 5. **Linux bonus, auto repair next time:**
    ```
    sudo itefix install-auto --ref mykeyboard.bin
@@ -88,7 +89,8 @@ honest answer: it writes firmware into a chip, so there is some risk. this is wh
 - `refresh` only accepts differences that look like charge leaks (a 0 bit that reads as 1) between the chip and your dump. anything else and it stops before writing
 - every sector: erase, check it's blank, write, read back, compare. 4 tries per sector
 - it also refuses to write if the bootloader on the chip doesn't match the dump, so you can't flash a dump from a different firmware by accident
-- I tested writing on my GU605MI on Linux. the Windows part I only tested for starting up and listing devices (under Wine), I never flashed a real chip from Windows. Linux live USB is the safer bet
+- `fix` only takes a file from the same version branch as your chip: .0xx stays .0xx, .4xx stays .4xx. ASUS ships both side by side for the same model with the same bootloader, they look like different keyboard variants, not older and newer
+- I tested writing on my GU605MI on Linux. since then people fixed theirs from Windows too ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1) GA402XV, [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6) GA401QC), so the Windows part works on real hardware. a Linux live USB is still what I'd use
 - keep the laptop on the charger and don't close the lid while it writes
 
 `itefix selftest` runs all the write logic on a simulated chip, no hardware involved.
@@ -116,11 +118,13 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 
 the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmware/), taken unchanged from the ASUS "ROG Keyboard Firmware Update" packages. so even if the firmware on your chip is completely dead, `itefix fix` downloads the right file and puts it back, from Linux too, where the ASUS tool doesn't run. it picks the version whose bootloader matches your chip.
 
-**not supported:** the ITE8259 platform: ROG Flow Z13 GZ302 (2025), and going by the Reddit post the Zephyrus M16 GU603ZW. different flash layout, itefix doesn't recognize it and refuses to write, nothing breaks. older GL703VD / GL502VMK: unknown.
+**Zephyrus 2021-2022, slot table at 0x3FC00:** firmware `FGA01200` / `FGA01300`, `ITE8259` in the chip strings (GA401Q, GA503, GA402R, GU603Z). same bootloader, only the slot table sits at the end of the chip and app B is empty. puneethsaiN found it in [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6). fixed by people with itefix or by hand: G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)), M16 GU603ZW ([#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8)). official ASUS firmware for GA503 (IC, IE, IH, IM, QC, QE, QM, QR, QS, .009 and .409) is in [firmware/asus/](firmware/), out of the ASUS tool, shared in [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2).
+
+**not supported:** ROG Flow Z13 GZ302 (2025): itefix doesn't recognize the layout and refuses to write, nothing breaks. ProArt P16 H7606WI: slot table at 0x31830, itefix doesn't look there, fixed by hand in [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3). older GL703VD / GL502VMK: unknown.
 
 ## firmware in this repo
 
-[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models plus the GU605 .415 dump from my laptop, 82 files, `itefix fix` picks from them automatically. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
+[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models plus the GU605 .415 dump from my laptop, 100 files, `itefix fix` picks from them automatically. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
 
 ## laptops with the same 048D:89DB symptom
 
@@ -133,6 +137,16 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 | ROG Flow Z13 GZ302EA | bazzite issue | official ROG Keyboard Firmware Update tool |
 | ROG GL703VD | GitHub + iFixit guide | official tool with GL703GE firmware renamed |
 | ROG GL502VMK | kbfw issue | kbfw with an extra erase step |
+| ROG Zephyrus G15 GA503QR | [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) | official ROG keyboard tool, after adding the `Nkey_info` registry value |
+| ROG Zephyrus G14 GA401QC | [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6) | app A from the official GA503QC .009 (same bootloader) |
+| ROG Zephyrus G14 GA402XV | [#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1) | rewrote the one sector with a leaked bit, from Windows |
+| ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | cleared one leaked bit in app B, `refresh --slots B` |
+| ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | cleared one leaked bit in app A |
+| ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | fixed one bit in B, rewrote the half written A from the official CFU payload |
+| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | open: one leaked bit in app B, not found yet |
+| ROG Strix G17 G713QR | [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) | open: one leaked bit in app A, B fine |
+| ROG Zephyrus G14 GA402RJ | [#7](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/7) | open |
+| ROG Strix SCAR 15 G533QS | [#5](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/5) | open |
 
 if yours is not here, open an issue, I'll add it.
 

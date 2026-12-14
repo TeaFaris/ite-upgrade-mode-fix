@@ -4,10 +4,10 @@
 
 two kinds of files here:
 
-- **`asus/`**: official ASUS keyboard firmware, taken unchanged out of the ASUS "ROG Keyboard Firmware Update" packages (ROGNkeyFWupdate V3.8.3.007 and V4.8.3.003, ASUS support pages, Firmware section). 47 Strix models. the official updater only runs on Windows, with these files itefix can do the same from Linux
+- **`asus/`**: official ASUS keyboard firmware, taken unchanged out of the ASUS "ROG Keyboard Firmware Update" packages (ROGNkeyFWupdate V3.8.3.007 and V4.8.3.003, ASUS support pages, Firmware section). 47 Strix models. plus `asus/GA503*`: official firmware for 9 Zephyrus G15 GA503 models, plain chip images out of the folder the ASUS tool unpacks to `%TEMP%`, shared in [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (all checksums OK, bootloader byte for byte the one on GA401QC and GU603ZW chips, one of them already fixed a GA401QC in [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)). the official updater only runs on Windows, with these files itefix can do the same from Linux
 - **everything else**: dumps from real laptops, for models where ASUS doesn't publish the keyboard firmware (my GU605)
 
-you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix`) reads your chip, and only if your own firmware is broken it downloads a file from here: same model, and the bootloader of the file has to match the bootloader on your chip byte for byte, newest version first. ASUS changed the bootloader between some versions (the 2025 Strix .214 and .317 have different ones), that's why older versions are kept too.
+you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix`) reads your chip, and only if your own firmware is broken it downloads a file from here: same model, same version branch (the first digit: .009 and .409 of the same model are two branches, most likely two keyboard variants, never mixed), and the bootloader of the file has to match the bootloader on your chip byte for byte, newest version first. ASUS changed the bootloader between some versions (the 2025 Strix .214 and .317 have different ones), that's why older versions are kept too.
 
 <!-- index:start -->
 | model | firmware | file | source | app A | app B |
@@ -93,6 +93,24 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | G835LR | .317 | [FGA00000.G835LR.317](asus/G835LR/FGA00000.G835LR.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
 | G835LW | .317 | [FGA00000.G835LW.317](asus/G835LW/FGA00000.G835LW.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
 | G835LX | .317 | [FGA00000.G835LX.317](asus/G835LX/FGA00000.G835LX.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
+| GA503IC | .009 | [FGA01200.GA503IC.009.bin](asus/GA503IC/FGA01200.GA503IC.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503IC | .409 | [FGA01200.GA503IC.409.bin](asus/GA503IC/FGA01200.GA503IC.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503IE | .009 | [FGA01200.GA503IE.009.bin](asus/GA503IE/FGA01200.GA503IE.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503IE | .409 | [FGA01200.GA503IE.409.bin](asus/GA503IE/FGA01200.GA503IE.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503IH | .009 | [FGA01200.GA503IH.009.bin](asus/GA503IH/FGA01200.GA503IH.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503IH | .409 | [FGA01200.GA503IH.409.bin](asus/GA503IH/FGA01200.GA503IH.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503IM | .009 | [FGA01200.GA503IM.009.bin](asus/GA503IM/FGA01200.GA503IM.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503IM | .409 | [FGA01200.GA503IM.409.bin](asus/GA503IM/FGA01200.GA503IM.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QC | .009 | [FGA01200.GA503QC.009.bin](asus/GA503QC/FGA01200.GA503QC.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QC | .409 | [FGA01200.GA503QC.409.bin](asus/GA503QC/FGA01200.GA503QC.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QE | .009 | [FGA01200.GA503QE.009.bin](asus/GA503QE/FGA01200.GA503QE.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QE | .409 | [FGA01200.GA503QE.409.bin](asus/GA503QE/FGA01200.GA503QE.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QM | .009 | [FGA01200.GA503QM.009.bin](asus/GA503QM/FGA01200.GA503QM.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QM | .409 | [FGA01200.GA503QM.409.bin](asus/GA503QM/FGA01200.GA503QM.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QR | .009 | [FGA01200.GA503QR.009.bin](asus/GA503QR/FGA01200.GA503QR.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QR | .409 | [FGA01200.GA503QR.409.bin](asus/GA503QR/FGA01200.GA503QR.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QS | .009 | [FGA01200.GA503QS.009.bin](asus/GA503QS/FGA01200.GA503QS.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
+| GA503QS | .409 | [FGA01200.GA503QS.409.bin](asus/GA503QS/FGA01200.GA503QS.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GU605 | .415 | [FGA00000.GU605.415.bin](GU605/FGA00000.GU605.415.bin) | dump from a real laptop | OK | BAD |
 <!-- index:end -->
 
@@ -120,10 +138,10 @@ if itefix fixed your keyboard, or your dump shows app A checksum OK, and your mo
 
 тут два вида файлов:
 
-- **`asus/`**: официальные прошивки клавы от асуса, вытащенные без изменений из асусовских пакетов "ROG Keyboard Firmware Update" (ROGNkeyFWupdate V3.8.3.007 и V4.8.3.003, сайт поддержки асус, раздел Firmware). 47 моделей Strix. асусовская утилита работает только на винде, с этими файлами itefix делает то же самое из линукса
+- **`asus/`**: официальные прошивки клавы от асуса, вытащенные без изменений из асусовских пакетов "ROG Keyboard Firmware Update" (ROGNkeyFWupdate V3.8.3.007 и V4.8.3.003, сайт поддержки асус, раздел Firmware). 47 моделей Strix. плюс `asus/GA503*`: официальные прошивки для 9 моделей Zephyrus G15 GA503, голые образы чипа из папки, куда асусовская утилита распаковывается в `%TEMP%`, скинули в [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (все суммы сходятся, загрузчик побайтно как на чипах GA401QC и GU603ZW, одна из них уже починила GA401QC в [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)). асусовская утилита работает только на винде, с этими файлами itefix делает то же самое из линукса
 - **остальное**: дампы с живых ноутов, для моделей где асус прошивку клавы не выкладывает (мой GU605)
 
-выбирать руками ничего не надо. `sudo itefix fix` (на винде `itefix fix`) читает твой чип и только если твоя прошивка битая, качает файл отсюда: та же модель, и загрузчик в файле должен побайтно совпасть с загрузчиком в чипе, сначала самая новая версия. асус между некоторыми версиями менял загрузчик (у Strix 2025 года .214 и .317 разные), поэтому старые версии тоже лежат.
+выбирать руками ничего не надо. `sudo itefix fix` (на винде `itefix fix`) читает твой чип и только если твоя прошивка битая, качает файл отсюда: та же модель, та же ветка версии (первая цифра: .009 и .409 одной модели это две ветки, скорее всего два варианта клавы, не смешиваются), и загрузчик в файле должен побайтно совпасть с загрузчиком в чипе, сначала самая новая версия. асус между некоторыми версиями менял загрузчик (у Strix 2025 года .214 и .317 разные), поэтому старые версии тоже лежат.
 
 **GU605 .415** я сдампил со своего GU605MI 7 ноября 2026 в режиме обновления, два прохода, одинаковые. копия A это ровно то, что починило мою клаву. копию B я оставил как была в дампе: два утёкших бита, контрольная сумма не сходится. какие биты утекли можно угадать (один точно), но сошедшаяся сумма догадку не доказывает, а неправильная B с правильной суммой хуже битой. пока B битая, загрузчик может запустить только A, а если A умрёт, чип вернётся в 048D:89DB и его можно перешить. поэтому из этого файла используется только A.
 

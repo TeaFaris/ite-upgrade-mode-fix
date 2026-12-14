@@ -143,7 +143,7 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 | ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | убрали один утёкший бит в app B, `refresh --slots B` |
 | ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | убрали один утёкший бит в app A |
 | ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | поправили бит в B, дописали недописанную A из официального CFU пакета |
-| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | открыто: один утёкший бит в app B, пока не нашли |
+| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | утёкший бит в app B нашёлся на 0x272FF без чистого дампа, фикс выложен |
 | ROG Strix G17 G713QR | [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) | открыто: один утёкший бит в app A, B живая |
 | ROG Zephyrus G14 GA402RJ | [#7](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/7) | открыто |
 | ROG Strix SCAR 15 G533QS | [#5](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/5) | открыто |

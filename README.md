@@ -143,7 +143,7 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 | ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | cleared one leaked bit in app B, `refresh --slots B` |
 | ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | cleared one leaked bit in app A |
 | ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | fixed one bit in B, rewrote the half written A from the official CFU payload |
-| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | open: one leaked bit in app B, not found yet |
+| ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | leaked bit in app B found at 0x272FF without a clean dump, fix posted |
 | ROG Strix G17 G713QR | [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) | open: one leaked bit in app A, B fine |
 | ROG Zephyrus G14 GA402RJ | [#7](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/7) | open |
 | ROG Strix SCAR 15 G533QS | [#5](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/5) | open |

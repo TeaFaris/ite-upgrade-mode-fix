@@ -163,6 +163,12 @@ if yours is not here, open an issue, I'll add it.
 - [ROG forum: Strix G16 G614PR keyboard stopped working after BIOS 316](https://rog-forum.asus.com/t5/gaming-notebooks/rog-strix-g16-g614pr-built-in-keyboard-stopped-working-after/td-p/1153955)
 - [linux-hardware.org: 048d:89db ITE Upgrade Mode](https://linux-hardware.org/?id=usb:048d-89db)
 
+## support the project
+
+itefix is free. if it brought your keyboard back and you want to say thanks: [paypal.me/FarisRustamov](https://paypal.me/FarisRustamov), any amount, totally optional.
+
+what helps just as much: your dump (see [firmware in this repo](#firmware-in-this-repo)), and an issue when something didn't work. the next person with your laptop has it easier.
+
 ## license
 
 MIT for the code, see [LICENSE](LICENSE). the files in firmware/ are ASUS firmware (official packages and dumps read out of the laptops' own chips), shared only so people can repair their own hardware.

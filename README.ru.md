@@ -163,6 +163,12 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 - [форум ROG: Strix G16 G614PR, клава умерла после биоса 316](https://rog-forum.asus.com/t5/gaming-notebooks/rog-strix-g16-g614pr-built-in-keyboard-stopped-working-after/td-p/1153955)
 - [linux-hardware.org: 048d:89db ITE Upgrade Mode](https://linux-hardware.org/?id=usb:048d-89db)
 
+## поддержать проект
+
+itefix бесплатный. если он вернул тебе клаву и хочешь сказать спасибо: [paypal.me/FarisRustamov](https://paypal.me/FarisRustamov), любая сумма, по желанию.
+
+помогает не меньше: твой дамп (смотри [прошивки в репе](#прошивки-в-репе)) и issue, если что-то не сработало. следующему с таким же ноутом будет проще.
+
 ## лицензия
 
 MIT для кода, см. [LICENSE](LICENSE). файлы в firmware/ это прошивка асуса (официальные пакеты и дампы, считанные из чипов самих ноутов), выложены только чтобы люди могли починить своё железо.

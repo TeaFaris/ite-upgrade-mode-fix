@@ -1018,5 +1018,15 @@
   "source": "dump from a real laptop",
   "app_a": "OK",
   "app_b": "BAD"
+ },
+ {
+  "model": "H7606WP",
+  "version": "005",
+  "file": "H7606WP/FGA00000.H7606WP.005.bin",
+  "sha256": "17ffe0ad7b0335c03237b2a143291db0f4599ee70fb338f0a9dbd83461786288",
+  "boot_sha256": "8d3e7044e6c49a6a5a08bb4b508df2b26becee46e5f4de68d39ed6a669c7909d",
+  "source": "dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted",
+  "app_a": "OK",
+  "app_b": "OK"
  }
 ]

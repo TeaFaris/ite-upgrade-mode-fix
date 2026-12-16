@@ -18,7 +18,7 @@ import struct
 import sys
 import time
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 ITE_VID, ITE_PID = 0x048D, 0x89DB
 ASUS_VID = 0x0B05
@@ -63,12 +63,14 @@ def load_image(path):
 
 def find_descriptor(img):
     """App slot table: 2 x [start, end, base] (LE u32), then u8 slot select, u8, u16 chip id.
-    Seen at 0x3C030 (GU605 .415), 0x3C400 (Strix G614 images) and 0x3FC00 (Zephyrus 2021-2022:
-    GA401QC, GA503, GU603ZW, platforms FGA01200 / FGA01300, app B blank. found by puneethsaiN, issue #6)."""
-    for off in range(0x3C000, CHIP_SIZE - 0x18, 2):
+    Seen at 0x3C030 (GU605 .415), 0x3C400 (Strix G614 images), 0x3FC00 (Zephyrus 2021-2022:
+    GA401QC, GA503, GU603ZW, platforms FGA01200 / FGA01300, app B blank. found by puneethsaiN, issue #6)
+    and 0x31830 (ProArt P16 H7606, app B ends at 0x317FF, issue #3). always after the end of app B,
+    so a copy of the table inside the app code is never taken for the real one."""
+    for off in range(0x22000, CHIP_SIZE - 0x18, 2):
         s0, e0, b0, s1, e1, b1 = struct.unpack_from("<6I", img, off)
         if b0 == 0x2000 and s0 == b0 + 2 and b1 == 0x20000 and s1 == b1 + 2 \
-                and 0x4000 < e0 < ISP_BLOCK[0] and 0x22000 < e1 < 0x3C000:
+                and 0x4000 < e0 < ISP_BLOCK[0] and 0x22000 < e1 < 0x3C000 and off > e1:
             chip_id = struct.unpack_from("<H", img, off + 0x1A)[0]
             return {"offset": off, "slots": [(s0, e0, b0), (s1, e1, b1)],
                     "select": img[off + 0x18], "chip_id": chip_id}
@@ -80,6 +82,14 @@ def slot_ok(img, slot):
     stored = (img[base] << 8) | img[base + 1]
     calc = (-sum(img[start:end + 1])) & 0xFFFF
     return stored == calc, stored, calc
+
+
+def slot_state(img, slot):
+    """'ok', 'bad' or 'blank' (all FF: the 2021-22 Zephyrus chips never use app B)"""
+    start, end, base = slot
+    if img[base:end + 1] == b"\xff" * (end + 1 - base):
+        return "blank"
+    return "ok" if slot_ok(img, slot)[0] else "bad"
 
 
 def strings_at(img, prefix):
@@ -116,7 +126,7 @@ def describe(img, label=""):
     say(f"  slot table : at {d['offset']:#x}, chip id {d['chip_id']:#06x}, boots slot {'AB'[d['select'] & 1]} first")
     for name, slot in zip("AB", d["slots"]):
         ok, stored, calc = slot_ok(img, slot)
-        blank = img[slot[2]:slot[1] + 1] == b"\xff" * (slot[1] + 1 - slot[2])
+        blank = slot_state(img, slot) == "blank"
         state = "blank" if blank else ("checksum OK" if ok else f"checksum BAD (stored {stored:#06x}, calc {calc:#06x})")
         say(f"  app {name}      : {slot[2]:#07x}-{slot[1]:#07x}  {state}")
         if not blank and not ok:
@@ -617,11 +627,17 @@ def _plan(chip, ref, d, slots, allow_changes):
             if c:
                 report.append((s, c))
             sectors.append(s)
+    other = [s for s, c in report if c[0] != "leak"]
     for s, c in report:
-        if c[0] == "leak":
+        if c[0] == "leak" and c[1] > MAX_LEAK_BITS:
+            say(f"  {s:#07x}: {c[1]} bits set, erased or half written, not a normal leak")
+        elif c[0] == "leak":
             say(f"  {s:#07x}: {c[1]} leaked bit(s) at " + ", ".join(f"{s + i:#x}" for i in c[2][:6]))
-        else:
+        elif len(other) <= 6:
             say(f"  {s:#07x}: different content")
+    if len(other) > 6:
+        say(f"  {len(other)} sectors from {other[0]:#07x} to {other[-1]:#07x}: different content "
+            "(another build, or an update that didn't finish)")
     if not report:
         say("  chip matches the reference (still rewriting, weak cells can read fine here and fail at boot)")
     return sectors
@@ -712,7 +728,7 @@ def chip_firmware(img):
     version = None
     for _, name in strings_at(img, b"FGA"):
         parts = [p.strip() for p in name.split(".")]
-        if len(parts) == 3 and parts[1] and parts[2].isdigit():
+        if len(parts) == 3 and parts[1] and len(parts[2]) == 3 and parts[2].isdigit():   # a cut name ('.0') doesn't count
             if parts[1].isalnum():
                 return parts[1], parts[2]
             version = version or parts[2]
@@ -844,44 +860,62 @@ def run_fix(chip, yes, get=fetch, backup=True):
     model, version = chip_firmware(img)
 
     say("== step 2: choosing what to write")
-    # repair the copy the chip starts first. on some bootloaders a broken first copy is not skipped
-    # (#4: A bad, B fine, still stuck), and some chips start B (GA402XZ #9, GU603VV #11)
+    # every broken copy gets repaired if there is a clean one for it. the bootloaders differ: some start
+    # the other copy when one is broken (GA402XZ #9, GU603VV #11), some stay stuck until A is whole
+    # again, even with B fine and selected in the table (G713QR #4, ProArt P16 #3)
     first = d["select"] & 1
-    other = 1 - first
-    name, oname = "AB"[first], "AB"[other]
-    if slot_ok(img, d["slots"][first])[0]:
-        say(f"  your own firmware (app {name}, the copy your chip starts first) is still readable and its checksum "
-            "is fine. writing it back fresh, that's exactly what fixed the first laptop.")
-        ref, allow, slot = img, False, first
-    else:
-        say(f"  your own app {name} (the copy your chip starts first) is damaged. "
-            f"looking for a clean one for {model or 'your model'} in the repo ...")
-        data, entry = repo_dump_for(img, model, get, slot=first)
-        if data is not None:
-            ref, _ = load_image_bytes(data)
-            if not find_descriptor(ref):
-                die("the downloaded dump has an unknown layout, refusing.", 4)
-            allow, slot = True, first             # verified file: same model and branch, bootloader matches
-            if entry["version"] != version:
-                say(f"  your chip has firmware .{version}, this file is .{entry['version']}. it will be written over.")
-        elif slot_ok(img, d["slots"][other])[0]:
-            say(f"  nothing clean in the repo, but your own app {oname} is fine. writing that one fresh instead. "
-                f"your chip starts {name} first though: if its bootloader doesn't fall back to {oname}, "
-                "this won't help, then open an issue.")
-            ref, allow, slot = img, False, other
-        else:
+    order = (first, 1 - first)
+    state = [slot_state(img, s) for s in d["slots"]]
+    jobs, missing = [], []
+    for i in order:
+        if state[i] != "bad":
+            continue
+        say(f"  your app {'AB'[i]} is damaged. looking for a clean one for {model or 'your model'} in the repo ...")
+        data, entry = repo_dump_for(img, model, get, slot=i)
+        if data is None:
+            missing.append(i)
+            continue
+        ref, _ = load_image_bytes(data)
+        if not find_descriptor(ref):
+            die("the downloaded dump has an unknown layout, refusing.", 4)
+        if entry["version"] != version:
+            say(f"  your chip has firmware .{version}, this file is .{entry['version']}. app {'AB'[i]} will be written over.")
+        jobs.append((i, ref))                 # verified file: same model and branch, bootloader matches
+    if not jobs:
+        good = [i for i in order if state[i] == "ok"]
+        if not good:
             die(f"no clean dump for {model or 'this model'} yet. nothing was written. open an issue on "
                 f"https://github.com/{REPO} with the text above, maybe someone can share one.", 4)
+        i = good[0]
+        if missing:
+            say(f"  nothing clean in the repo for app {', '.join('AB'[k] for k in missing)}. your own app {'AB'[i]} "
+                "is fine, writing that one fresh instead. on some laptops the chip stays stuck while one copy is "
+                "broken (#3, #4), then this won't help: open an issue with the text above.")
+        else:
+            say(f"  your own firmware (app {'AB'[i]}) is still readable and its checksum is fine. writing it back "
+                "fresh, that's exactly what fixed the first laptop.")
+        jobs = [(i, img)]
+    elif missing:
+        say(f"  app {', '.join('AB'[k] for k in missing)} stays as it is, nothing clean for it in the repo.")
 
-    chip.writable = set(slot_sectors(d["slots"][slot]))
-    sectors = _plan(chip, ref, d, "AB"[slot], allow_changes=allow)
+    plans = []
+    for i, ref in jobs:
+        chip.writable = set(slot_sectors(d["slots"][i]))
+        plans.append((i, ref, _plan(chip, ref, d, "AB"[i], allow_changes=ref is not img)))
     if not yes:
-        say(f"\nabout to rewrite the keyboard firmware ({len(sectors)} small blocks, under a minute).")
+        total = sum(len(p[2]) for p in plans)
+        say(f"\nabout to rewrite app {' and '.join('AB'[p[0]] for p in plans)} of the keyboard firmware "
+            f"({total} small blocks, under a minute).")
         say("keep the laptop on the charger and don't close the lid.")
         if input("type YES and press Enter to continue: ").strip() != "YES":
             die("cancelled, nothing was written")
     say("== step 3: writing")
-    rc = _write(chip, ref, sectors)
+    for i, ref, sectors in plans:
+        chip.writable = set(slot_sectors(d["slots"][i]))
+        say(f"  app {'AB'[i]}")
+        rc = _write(chip, ref, sectors)
+        if rc:
+            break
     if rc == 0:
         say("\nDONE. now either wait up to 10 minutes, or shut the laptop down completely and turn it on again.")
         say("if the keyboard works after that, it's fixed.")
@@ -1149,8 +1183,8 @@ def cmd_selftest(a):
         assert bytes(sim6.mem[0x20000:0x3B800]) == b_lib[0x20000:0x3B800]
         assert bytes(sim6.mem[0x2000:0x1E000]) == bytes(chip_b[0x2000:0x1E000])      # A not touched
         assert not [x for x in sim6.erased if x < 0x20000]
-        # same chip, but the library only has a file whose B is bad: must not write anything
-        bidx2 = json.dumps([{"model": "TESTB", "version": "415", "file": "TESTB/b.bin", "app_a": "OK", "app_b": "BAD",
+        # same chip, but the library only has a file with both copies bad: must not write anything
+        bidx2 = json.dumps([{"model": "TESTB", "version": "415", "file": "TESTB/b.bin", "app_a": "BAD", "app_b": "BAD",
                              "boot_sha256": hashlib.sha256(b_lib[:0x2000]).hexdigest(),
                              "sha256": hashlib.sha256(b_lib).hexdigest()}]).encode()
         sim7 = SimChip(chip_b)
@@ -1163,9 +1197,45 @@ def cmd_selftest(a):
             assert not sim7.erased and not sim7.programmed
         finally:
             sys.stderr = err
+
+        # 'fix' path 5: ProArt P16 layout (#3). table at 0x31830 after app B, a copy of it inside the app code.
+        # A half written (32 bytes, then FF), B fine and selected: A has to be written from the repo, B left alone
+        p = bytearray(rnd.getrandbits(8) for _ in range(CHIP_SIZE))
+        p[0x13800:0x1E000] = b"\xff" * 0xA800
+        p[0x31800:0x40000] = b"\xff" * 0xE800
+        p_tbl = struct.pack("<6I", 0x2002, 0x137FF, 0x2000, 0x20002, 0x317FF, 0x20000)
+        p[0x30000:0x30018] = p_tbl                          # decoy inside app B
+        p[0x31800:0x31814] = b"FGA00000.TESTP.004\0\0"
+        p[0x31830:0x31848] = p_tbl
+        p[0x31848] = 1
+        struct.pack_into("<H", p, 0x3184A, 0x8252)
+        for base, end in ((0x2000, 0x137FF), (0x20000, 0x317FF)):
+            p[base + 0x10:base + 0x24] = b"FGA00000.TESTP.005\0\0"
+            p[base:base + 2] = b"\0\0"
+            s = (-sum(p[base + 2:end + 1])) & 0xFFFF
+            p[base], p[base + 1] = s >> 8, s & 0xFF
+        p = bytes(p)
+        d_p = find_descriptor(p)
+        assert d_p and d_p["offset"] == 0x31830 and d_p["select"] == 1 and all(slot_ok(p, x)[0] for x in d_p["slots"])
+        chip_p = bytearray(p)
+        chip_p[0x2020:0x2400] = b"\xff" * 0x3E0
+        assert chip_firmware(bytes(chip_p)) == ("TESTP", "005")
+        pidx = json.dumps([{"model": "TESTP", "version": "005", "file": "TESTP/p.bin", "app_a": "OK", "app_b": "OK",
+                            "boot_sha256": hashlib.sha256(p[:0x2000]).hexdigest(),
+                            "sha256": hashlib.sha256(p).hexdigest()}]).encode()
+        sim8 = SimChip(chip_p)
+        assert run_fix(Chip(transport=sim8), yes=True, get=lambda url: pidx if url.endswith("index.json") else p,
+                       backup=False) == 0
+        assert bytes(sim8.mem) == p                                         # A whole again, nothing else changed
+        assert sim8.erased and not [x for x in sim8.erased if x >= 0x13800]  # B not touched
+        # nothing for TESTP in the repo: only B gets refreshed, A is left as it is (and fix says it may not help)
+        sim9 = SimChip(chip_p)
+        assert run_fix(Chip(transport=sim9), yes=True, get=lambda url: b"[]" if url.endswith("index.json") else p,
+                       backup=False) == 0
+        assert bytes(sim9.mem) == bytes(chip_p) and not [x for x in sim9.erased if x < 0x20000]
     finally:
         globals()["say"] = old
-    say("selftest OK: leaks repaired, bootloader and ISP block never touched, foreign data refused, fix works both ways, 0x3FC00 layout and ISP-less images, stays on the chip branch, repairs the copy the chip starts first")
+    say("selftest OK: leaks repaired, bootloader and ISP block never touched, foreign data refused, fix works both ways, 0x3FC00 layout and ISP-less images, stays on the chip branch, repairs every broken copy it has a clean source for, ProArt P16 layout")
     return 0
 
 

@@ -1010,6 +1010,16 @@
   "app_b": "OK"
  },
  {
+  "model": "GU603ZM",
+  "version": "404",
+  "file": "GU603ZM/FGA01300.GU603ZM.404.bin",
+  "sha256": "051e2d3eef3894b3dcf4c583a96b883d62075c30a98eef4f80b8dea1e432b2ca",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "dump from a real laptop (#13), one leaked bit in app A fixed, booted",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
   "model": "GU605",
   "version": "415",
   "file": "GU605/FGA00000.GU605.415.bin",

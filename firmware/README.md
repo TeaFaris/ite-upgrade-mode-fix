@@ -113,6 +113,7 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | GA503QS | .009 | [FGA01200.GA503QS.009.bin](asus/GA503QS/FGA01200.GA503QS.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GA503QS | .409 | [FGA01200.GA503QS.409.bin](asus/GA503QS/FGA01200.GA503QS.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GU603VV | .419 | [FGA00000.GU603VV.419.bin](GU603VV/FGA00000.GU603VV.419.bin) | dump from a real laptop (#11), one leaked bit in app B fixed, booted | BAD | OK |
+| GU603ZM | .404 | [FGA01300.GU603ZM.404.bin](GU603ZM/FGA01300.GU603ZM.404.bin) | dump from a real laptop (#13), one leaked bit in app A fixed, booted | OK | blank |
 | GU605 | .415 | [FGA00000.GU605.415.bin](GU605/FGA00000.GU605.415.bin) | dump from a real laptop | OK | BAD |
 | H7606WP | .005 | [FGA00000.H7606WP.005.bin](H7606WP/FGA00000.H7606WP.005.bin) | dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted | OK | OK |
 <!-- index:end -->
@@ -137,6 +138,10 @@ in both cases the keyboard booted from exactly this B, that's the proof, not the
 from doqix ([#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3)). app A was half written (32 bytes, then FF, the rest an older build), app B fine and selected, and the chip still went to update mode on every cold start. app A was rewritten from the official image, since then 5 of 5 hard power offs and 3 of 3 EC resets were fine. both copies in this file are the official .005, byte for byte.
 
 the official image comes with Windows: the ASUS Component Firmware Update driver (`itemcufirmwareupdate.inf`, 11.82.0.5) keeps `H7606WP_REG.payload.bin` (also WM and WH) in the driver store. format: records of `u32 address (LE)`, `u8 length = 0x20`, 32 data bytes. `0x00000-0x117FF` is app A (flash `0x2000-0x137FF`), `0x11800-0x22FFF` app B (flash `0x20000-0x317FF`). the updater never repairs a half written A by itself: the chip runs .005 from B and says it's up to date.
+
+## GU603ZM .404
+
+from rcouto1995 ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)). app B is blank on this generation, app A had one leaked bit at `0x1918E` (`04` -> `00`), in 33 KB of zeros near the end of A. found without a clean dump of this model: it's the same build as the GU603ZW .404 from [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8), app A differs only in the checksum, the name and one model id (`movi $r2, #0x402`, the ZW has `0x403`). the checksum stored in the header (`0xd7f1`) is exactly the ZW one (`0xd7e6`) plus the name and the model id, so ASUS built it with `00` there. the keyboard booted from exactly this A. by hand: `sudo itefix refresh --ref <file> --slots A`.
 
 ## by hand
 
@@ -166,6 +171,8 @@ if itefix fixed your keyboard, or your dump shows app A checksum OK, and your mo
 **GA402XZ .019 и GU603VV .419** от людей, которым itefix вернул клаву. оба чипа стартуют с app B, а копия A у обоих битая (другая сборка, сумма далеко, похоже на недописанное обновление). поэтому из этих файлов берётся только B. GA402XZ от mooseindex ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9), [#12](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/12)): один утёкший бит в B на `0x36C19` (`20` -> `00`). GU603VV от madman228-fix ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11)): один утёкший бит в B на `0x272FF` (`30` -> `10`), регистр в `sethi $r3, #0xf01`, а должен быть `$r1`, нашёлся без чистого дампа сравнением кода со всеми остальными образами отсюда. в обоих случаях клава загрузилась ровно с этой B, это и есть доказательство, а не сумма. руками: `sudo itefix refresh --ref <файл> --slots B`.
 
 **H7606WP .005** от doqix ([#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3)). app A была недописана (32 байта, потом FF, дальше старая сборка), app B живая и выбрана, а чип всё равно уходил в режим обновления на каждом холодном старте. A переписали из официального образа, после этого 5 из 5 жёстких выключений и 3 из 3 сбросов EC прошли нормально. обе копии в файле это официальная .005 байт в байт. официальный образ есть в самой винде: драйвер ASUS Component Firmware Update (`itemcufirmwareupdate.inf`, 11.82.0.5) хранит `H7606WP_REG.payload.bin` (и WM, WH) в хранилище драйверов. формат: записи `u32 адрес (LE)`, `u8 длина = 0x20`, 32 байта данных. `0x00000-0x117FF` это app A (флеш `0x2000-0x137FF`), `0x11800-0x22FFF` app B (флеш `0x20000-0x317FF`). сам апдейтер недописанную A не чинит: чип работает на .005 из B и отвечает, что обновлять нечего.
+
+**GU603ZM .404** от rcouto1995 ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)). app B на этом поколении пустая, в app A был один утёкший бит на `0x1918E` (`04` -> `00`), посреди 33 КБ нулей в конце A. нашёлся без чистого дампа этой модели: это та же сборка, что GU603ZW .404 из [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8), app A отличается только суммой, названием и одним номером модели (`movi $r2, #0x402`, у ZW `0x403`). сумма в заголовке (`0xd7f1`) ровно как у ZW (`0xd7e6`) плюс название и номер модели, значит асус собирал её с `00` в этом месте. клава загрузилась ровно с этой A. руками: `sudo itefix refresh --ref <файл> --slots A`.
 
 **руками:** команды выше. `flash` откажется если загрузчик в файле не такой как в чипе, тогда бери другую версию своей модели. если версия та же что в чипе, вместо `flash` можно `refresh --ref`.
 

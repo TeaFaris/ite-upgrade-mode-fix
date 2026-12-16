@@ -19,6 +19,7 @@ PACKAGES = {"206": "ROGNkeyFWupdate V3.8.3.007", "315": "ROGNkeyFWupdate V3.8.3.
 EXTRACTED = {"asus/GA503": "ASUS ROG keyboard tool, shared in issue #2",
              "GA402XZ/": "dump from a real laptop (#9, #12), one leaked bit in app B fixed, booted",
              "GU603VV/": "dump from a real laptop (#11), one leaked bit in app B fixed, booted",
+             "GU603ZM/": "dump from a real laptop (#13), one leaked bit in app A fixed, booted",
              "H7606WP/": "dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted"}
 
 entries = []

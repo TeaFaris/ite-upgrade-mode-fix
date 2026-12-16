@@ -113,7 +113,7 @@ technical details (flash map, checksum, boot flow, protocol): [docs/how-it-works
 
 **tested on real hardware:** ROG Zephyrus G16 **GU605MI** (2024, ITE8252, firmware .415). the other GU605M variants (GU605MV, GU605MY, GU605MZ, GU605MU) are most likely the same.
 
-**fixed with itefix by other people:** Zephyrus G14 GA402XV ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1), Windows), G14 GA402XZ ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9)), G16 GU603VV ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), Windows), G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6), Windows, patched itefix).
+**fixed with itefix by other people:** Zephyrus G14 GA402XV ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1), Windows), G14 GA402XZ ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9)), G16 GU603VV ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), Windows), M16 GU603ZM ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), Windows), G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6), Windows, patched itefix).
 
 **should work, not tested by me:** same ITE8252 chip and same bootloader. `itefix info` reads all 47 official ASUS keyboard images for these and both checksums pass, and kbfw already brought a G614PP back with the same protocol:
 
@@ -121,7 +121,7 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 
 the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmware/), taken unchanged from the ASUS "ROG Keyboard Firmware Update" packages. so even if the firmware on your chip is completely dead, `itefix fix` downloads the right file and puts it back, from Linux too, where the ASUS tool doesn't run. it picks the version whose bootloader matches your chip.
 
-**Zephyrus 2021-2022, slot table at 0x3FC00:** firmware `FGA01200` / `FGA01300`, `ITE8259` in the chip strings (GA401Q, GA503, GA402R, GU603Z). same bootloader, only the slot table sits at the end of the chip and app B is empty. puneethsaiN found it in [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6). fixed by people with itefix or by hand: G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)), M16 GU603ZW ([#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8)). official ASUS firmware for GA503 (IC, IE, IH, IM, QC, QE, QM, QR, QS, .009 and .409) is in [firmware/asus/](firmware/), out of the ASUS tool, shared in [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2).
+**Zephyrus 2021-2022, slot table at 0x3FC00:** firmware `FGA01200` / `FGA01300`, `ITE8259` in the chip strings (GA401Q, GA503, GA402R, GU603Z). same bootloader, only the slot table sits at the end of the chip and app B is empty. puneethsaiN found it in [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6). fixed by people with itefix or by hand: G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)), M16 GU603ZW ([#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8)), M16 GU603ZM ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)). a clean GU603ZM .404 is in [firmware/](firmware/). official ASUS firmware for GA503 (IC, IE, IH, IM, QC, QE, QM, QR, QS, .009 and .409) is in [firmware/asus/](firmware/), out of the ASUS tool, shared in [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2).
 
 **not supported:** ROG Flow Z13 GZ302 (2025): itefix doesn't recognize the layout and refuses to write, nothing breaks. older GL703VD / GL502VMK: unknown.
 
@@ -129,7 +129,7 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 
 ## firmware in this repo
 
-[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models, plus dumps from real laptops: my GU605 .415, GA402XZ .019 and GU603VV .419 (app B), ProArt P16 H7606WP .005, 103 files, `itefix fix` picks from them automatically. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
+[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models, plus dumps from real laptops: my GU605 .415, GA402XZ .019 and GU603VV .419 (app B), GU603ZM .404, ProArt P16 H7606WP .005, 104 files, `itefix fix` picks from them automatically. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
 
 ## laptops with the same 048D:89DB symptom
 
@@ -147,6 +147,7 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 | ROG Zephyrus G14 GA402XV | [#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1) | rewrote the one sector with a leaked bit, from Windows |
 | ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | cleared one leaked bit in app B, `refresh --slots B` |
 | ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | cleared one leaked bit in app A |
+| ROG Zephyrus M16 GU603ZM | [#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13) | cleared one leaked bit in app A (0x1918E, found by comparing with the GU603ZW .404), `refresh --slots A` |
 | ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | fixed one bit in B, rewrote the half written A from the official CFU payload |
 | ProArt P16 H7606WP | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | A half written, B fine and selected, still stuck. rewrote A from the official CFU payload, survives cold boots |
 | ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | cleared one leaked bit in app B (0x272FF, found without a clean dump), `refresh --slots B` |

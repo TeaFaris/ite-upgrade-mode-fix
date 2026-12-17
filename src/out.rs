@@ -106,3 +106,15 @@ pub fn die(msg: impl AsRef<str>, code: i32) -> Stop {
     write(Stream::Err, &format!("error: {}\n", msg.as_ref()));
     Stop::Exit(code)
 }
+
+/// the message of a panic, for the screen
+pub fn panic_text(p: Box<dyn std::any::Any + Send>) -> String {
+    let msg = if let Some(s) = p.downcast_ref::<&str>() {
+        s.to_string()
+    } else if let Some(s) = p.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "unknown error".into()
+    };
+    format!("internal error: {msg}")
+}

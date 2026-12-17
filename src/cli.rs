@@ -157,8 +157,20 @@ pub fn cmd_install_auto(reference: &str) -> R<i32> {
 /// itefix-cli.exe started with a double click: no terminal knowledge needed. checks, explains, runs the
 /// normal fix (which still asks for YES) and never closes the window by itself, so the text can be read.
 pub fn double_click_mode(devices: Option<Vec<Dev>>, chip: Option<Chip>, get: Get, inp: &mut dyn FnMut(&str) -> Option<String>, backup: bool) -> i32 {
-    let r = double_click_inner(devices, chip, get, inp, backup);
-    let rc = match r {
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| double_click_inner(devices, chip, get, &mut *inp, backup)))
+        .unwrap_or_else(|p| Err(Stop::Fail(crate::out::panic_text(p))));
+    let rc = report(r);
+    if rc != 0 {
+        say!("\nif you're stuck: copy everything in this window and open an issue, I'll help:");
+        say!("  https://github.com/{REPO}/issues");
+    }
+    let _ = inp("\npress Enter to close this window ");
+    rc
+}
+
+/// what stopped the double click mode, said in the window
+pub fn report(r: R<i32>) -> i32 {
+    match r {
         Ok(c) => c,
         Err(Stop::Exit(c)) => c,
         Err(Stop::Text(t)) => {
@@ -169,13 +181,7 @@ pub fn double_click_mode(devices: Option<Vec<Dev>>, chip: Option<Chip>, get: Get
             say!("\nsomething went wrong:\n{t}");
             1
         }
-    };
-    if rc != 0 {
-        say!("\nif you're stuck: copy everything in this window and open an issue, I'll help:");
-        say!("  https://github.com/{REPO}/issues");
     }
-    let _ = inp("\npress Enter to close this window ");
-    rc
 }
 
 fn double_click_inner(devices: Option<Vec<Dev>>, chip: Option<Chip>, get: Get, inp: &mut dyn FnMut(&str) -> Option<String>, backup: bool) -> R<i32> {
@@ -220,51 +226,38 @@ fn double_click_inner(devices: Option<Vec<Dev>>, chip: Option<Chip>, get: Get, i
 
 // ----------------------------------------------------------------------------- arguments
 
-const COMMANDS: [(&str, &str); 11] = [
-    ("status", "what the keyboard controller shows up as right now"),
-    ("fix", "the easy way: backup, pick the right firmware, repair (asks before writing)"),
-    ("dump", "read the whole 256 KiB flash (read only, safe)"),
-    ("info", "show what is inside a dump or an ASUS FGA image (offline)"),
-    ("check", "compare the chip with a reference dump (read only)"),
-    ("refresh", "rewrite app sectors from your own good dump (fixes leaked bits)"),
-    ("flash", "write app sectors from an official ASUS image of the SAME model"),
-    ("auto", "non interactive refresh, for udev/systemd"),
-    ("install-auto", "Linux: repair automatically whenever 048D:89DB shows up"),
-    ("selftest", "test the write logic on a simulated chip (no hardware)"),
-    ("gui", "the window, same as double clicking itefix.exe"),
-];
+pub const COMMANDS: [&str; 11] = ["status", "fix", "dump", "info", "check", "refresh", "flash", "auto", "install-auto", "selftest", "gui"];
 
-fn usage() -> String {
-    let names: Vec<&str> = COMMANDS.iter().map(|c| c.0).collect();
-    format!("usage: itefix [-h] [--version] {{{}}} ...\n", names.join(","))
-}
+// the help texts argparse printed in 0.6.0 (80 columns)
+const USAGE: &str = "usage: itefix [-h] [--version]\n              {status,fix,dump,info,check,refresh,flash,auto,install-auto,selftest,gui} ...\n";
 
-fn help() -> String {
-    let mut s = usage();
-    s.push_str("\nASUS ROG keyboard stuck in ITE Upgrade Mode (048D:89DB): dump, check, repair.\n\ncommands:\n");
-    for (n, h) in COMMANDS {
-        s.push_str(&format!("    {n:<20}{h}\n"));
+const HELP: &str = "usage: itefix [-h] [--version]\n              {status,fix,dump,info,check,refresh,flash,auto,install-auto,selftest,gui} ...\n\nASUS ROG keyboard stuck in ITE Upgrade Mode (048D:89DB): dump, check, repair.\n\npositional arguments:\n  {status,fix,dump,info,check,refresh,flash,auto,install-auto,selftest,gui}\n    status              what the keyboard controller shows up as right now\n    fix                 the easy way: backup, pick the right firmware, repair\n                        (asks before writing)\n    dump                read the whole 256 KiB flash (read only, safe)\n    info                show what is inside a dump or an ASUS FGA image\n                        (offline)\n    check               compare the chip with a reference dump (read only)\n    refresh             rewrite app sectors from your own good dump (fixes\n                        leaked bits)\n    flash               write app sectors from an official ASUS image of the\n                        SAME model\n    auto                non interactive refresh, for udev/systemd\n    install-auto        Linux: repair automatically whenever 048D:89DB shows\n                        up\n    selftest            test the write logic on a simulated chip (no hardware)\n    gui                 the window, same as double clicking itefix.exe\n\noptions:\n  -h, --help            show this help message and exit\n  --version             show program's version number and exit\n";
+
+fn cmd_help(cmd: &str) -> &'static str {
+    match cmd {
+        "status" => "usage: itefix status [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+        "fix" => "usage: itefix fix [-h] [-y]\n\noptions:\n  -h, --help  show this help message and exit\n  -y, --yes\n",
+        "dump" => "usage: itefix dump [-h] [-o OUTPUT] [--passes PASSES]\n\noptions:\n  -h, --help           show this help message and exit\n  -o, --output OUTPUT\n  --passes PASSES\n",
+        "info" => "usage: itefix info [-h] file\n\npositional arguments:\n  file\n\noptions:\n  -h, --help  show this help message and exit\n",
+        "check" => "usage: itefix check [-h] --ref REF\n\noptions:\n  -h, --help  show this help message and exit\n  --ref REF\n",
+        "refresh" => "usage: itefix refresh [-h] --ref REF [--slots {A,B,AB,a,b,ab}] [-y]\n\noptions:\n  -h, --help            show this help message and exit\n  --ref REF\n  --slots {A,B,AB,a,b,ab}\n  -y, --yes\n",
+        "flash" => "usage: itefix flash [-h] [--slots {A,B,AB,a,b,ab}] [-y] image\n\npositional arguments:\n  image\n\noptions:\n  -h, --help            show this help message and exit\n  --slots {A,B,AB,a,b,ab}\n  -y, --yes\n",
+        "auto" => "usage: itefix auto [-h] --ref REF\n\noptions:\n  -h, --help  show this help message and exit\n  --ref REF\n",
+        "install-auto" => "usage: itefix install-auto [-h] --ref REF\n\noptions:\n  -h, --help  show this help message and exit\n  --ref REF\n",
+        "selftest" => "usage: itefix selftest [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+        "gui" => "usage: itefix gui [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+        _ => "",
     }
-    s.push_str("\noptions:\n  -h, --help            show this help message and exit\n  --version             show program's version number and exit\n");
-    s
 }
 
 fn cmd_usage(cmd: &str) -> &'static str {
-    match cmd {
-        "fix" => "[-h] [-y]",
-        "dump" => "[-h] [-o OUTPUT] [--passes PASSES]",
-        "info" => "[-h] file",
-        "check" | "auto" | "install-auto" => "[-h] --ref REF",
-        "refresh" => "[-h] --ref REF [--slots {A,B,AB,a,b,ab}] [-y]",
-        "flash" => "[-h] [--slots {A,B,AB,a,b,ab}] [-y] image",
-        _ => "[-h]",
-    }
+    cmd_help(cmd).split("\n\n").next().unwrap_or("")
 }
 
 fn arg_error(cmd: Option<&str>, msg: &str) -> Stop {
     let text = match cmd {
-        Some(c) => format!("usage: itefix {c} {}\nitefix {c}: error: {msg}\n", cmd_usage(c)),
-        None => format!("{}itefix: error: {msg}\n", usage()),
+        Some(c) => format!("{}\nitefix {c}: error: {msg}\n", cmd_usage(c)),
+        None => format!("{USAGE}itefix: error: {msg}\n"),
     };
     out_write(Stream::Err, &text);
     Stop::Exit(2)
@@ -305,7 +298,7 @@ fn parse(cmd: &str, rest: &[String]) -> R<Args> {
         };
         match key {
             "-h" | "--help" => {
-                out_write(Stream::Out, &format!("usage: itefix {cmd} {}\n", cmd_usage(cmd)));
+                out_write(Stream::Out, cmd_help(cmd));
                 return Err(Stop::Exit(0));
             }
             k if takes(k) => a.yes = true,
@@ -345,12 +338,12 @@ fn parse(cmd: &str, rest: &[String]) -> R<Args> {
 
 pub fn run(args: &[String]) -> R<i32> {
     let Some(first) = args.first() else {
-        out_write(Stream::Out, &help());
+        out_write(Stream::Out, HELP);
         return Ok(0);
     };
     match first.as_str() {
         "-h" | "--help" => {
-            out_write(Stream::Out, &help());
+            out_write(Stream::Out, HELP);
             return Ok(0);
         }
         "--version" => {
@@ -360,8 +353,8 @@ pub fn run(args: &[String]) -> R<i32> {
         _ => {}
     }
     let cmd = first.as_str();
-    if !COMMANDS.iter().any(|c| c.0 == cmd) {
-        let names: Vec<String> = COMMANDS.iter().map(|c| format!("'{}'", c.0)).collect();
+    if !COMMANDS.contains(&cmd) {
+        let names: Vec<String> = COMMANDS.iter().map(|c| format!("'{c}'")).collect();
         return Err(arg_error(None, &format!("argument cmd: invalid choice: '{cmd}' (choose from {})", names.join(", "))));
     }
     let a = parse(cmd, &args[1..])?;

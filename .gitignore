@@ -3,3 +3,4 @@
 *.rom
 !firmware/**/*.bin
 __pycache__/
+/target

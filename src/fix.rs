@@ -1,0 +1,475 @@
+//! compare, write, pick the firmware, the whole repair
+
+use crate::chip::Chip;
+use crate::hooks;
+use crate::image::*;
+use crate::json::{self, Json};
+use crate::out::{die, Stop, R};
+use crate::say;
+use crate::sha256::sha256_hex;
+use crate::REPO;
+use std::collections::BTreeSet;
+
+pub const FW_BASE: &str = "https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/firmware/";
+
+pub type Get<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>, String>;
+
+fn join<T: ToString>(v: impl IntoIterator<Item = T>, sep: &str) -> String {
+    v.into_iter().map(|x| x.to_string()).collect::<Vec<_>>().join(sep)
+}
+
+fn slot_index(name: char) -> usize {
+    if name == 'A' {
+        0
+    } else {
+        1
+    }
+}
+
+/// compare the chip with a reference: the sectors to write, or a refusal for anything unsafe
+pub fn plan(chip: &mut Chip, reference: &[u8], d: &Descriptor, slots: &str, allow_changes: bool) -> R<Vec<usize>> {
+    say!("== comparing chip with reference (read only)");
+    let boot = chip.read_range(0, 0x2000)?;
+    let isp = chip.read_range(ISP_BLOCK.0, ISP_BLOCK.1)?;
+    let mut parts: Vec<(usize, &[u8])> = vec![(0, &boot), (ISP_BLOCK.0, &isp)];
+    if isp_blank(reference) {
+        // official ASUS packages carry no ISP block (it is factory programmed), so there is nothing to compare
+        // it with. compensate with stricter checks on what we can compare.
+        say!("  note: the reference has no ISP block (official ASUS image). Not compared, never written.");
+        if !isp.windows(5).any(|w| w == b"ITE82") {
+            return Err(die("the ISP block on the chip looks blank or foreign, so there would be no way back if the new app fails. Nothing written.", 4));
+        }
+        let tbl = d.offset;
+        if chip.read_range(tbl, tbl + 0x1C)? != reference[tbl..tbl + 0x1C] {
+            return Err(die(format!("the slot table at {tbl:#x} on the chip differs from the reference. Other layout or firmware generation. Nothing written."), 4));
+        }
+        say!("  slot table at {tbl:#x} on the chip is identical to the reference.");
+        parts = vec![(0, &boot)];
+    }
+    let mut bad_protected = Vec::new();
+    for (lo, data) in parts {
+        for off in (0..data.len()).step_by(SECTOR) {
+            let n = SECTOR.min(data.len() - off);
+            if let Some(c) = leak_class(&data[off..off + n], &reference[lo + off..lo + off + n]) {
+                bad_protected.push((lo + off, c));
+            }
+        }
+    }
+    if bad_protected.iter().any(|(_, c)| matches!(c, Diff::Other(_))) {
+        return Err(die("bootloader / ISP block on the chip is different from the reference. Wrong reference (other model or other firmware build). Nothing written.", 4));
+    }
+    for (s, c) in &bad_protected {
+        if let Diff::Leak(bits, _) = c {
+            say!("  WARNING: {bits} leaked bit(s) in protected sector {s:#x}. itefix will not touch it.");
+        }
+    }
+
+    let (mut sectors, mut report) = (Vec::new(), Vec::new());
+    for name in slots.chars() {
+        let slot = d.slots[slot_index(name)];
+        if !slot_ok(reference, slot).0 {
+            return Err(die(format!("app {name} in the reference has a bad checksum, can't use it as a source."), 4));
+        }
+        for s in slot_sectors(slot) {
+            let cur = chip.read_sector(s)?;
+            let c = leak_class(&cur, &reference[s..s + SECTOR]);
+            match &c {
+                Some(Diff::Other(_)) if !allow_changes => {
+                    return Err(die(format!("sector {s:#x} differs from the reference in a way that is not a charge leak. Different firmware on chip? Nothing written. (use 'flash' if you really mean it)"), 4));
+                }
+                Some(Diff::Leak(b, _)) if *b > MAX_LEAK_BITS && !allow_changes => {
+                    return Err(die(format!("sector {s:#x} has {b} leaked bits, too many to trust. Nothing written."), 4));
+                }
+                _ => {}
+            }
+            if let Some(c) = c {
+                report.push((s, c));
+            }
+            sectors.push(s);
+        }
+    }
+    let other: Vec<usize> = report.iter().filter(|(_, c)| !matches!(c, Diff::Leak(..))).map(|(s, _)| *s).collect();
+    for (s, c) in &report {
+        match c {
+            Diff::Leak(b, _) if *b > MAX_LEAK_BITS => say!("  {s:#07x}: {b} bits set, erased or half written, not a normal leak"),
+            Diff::Leak(b, w) => say!("  {s:#07x}: {b} leaked bit(s) at {}", join(w.iter().take(6).map(|i| format!("{:#x}", s + i)), ", ")),
+            Diff::Other(_) if other.len() <= 6 => say!("  {s:#07x}: different content"),
+            _ => {}
+        }
+    }
+    if other.len() > 6 {
+        say!("  {} sectors from {:#07x} to {:#07x}: different content (another build, or an update that didn't finish)",
+             other.len(), other[0], other[other.len() - 1]);
+    }
+    if report.is_empty() {
+        say!("  chip matches the reference (still rewriting, weak cells can read fine here and fail at boot)");
+    }
+    Ok(sectors)
+}
+
+fn protected(chip: &mut Chip) -> R<Vec<u8>> {
+    let mut p = chip.read_range(0, 0x2000)?;
+    p.extend(chip.read_range(ISP_BLOCK.0, ISP_BLOCK.1)?);
+    Ok(p)
+}
+
+/// write and verify. 0 done, 5 some sectors failed (run again), 6 bootloader or ISP block changed
+pub fn write(chip: &mut Chip, reference: &[u8], sectors: &[usize], mut progress: Option<&mut dyn FnMut(usize, usize)>) -> R<i32> {
+    say!("== writing {} sectors", sectors.len());
+    let prot0 = protected(chip)?;
+    let t = hooks::now();
+    let mut failed = Vec::new();
+    for (i, &s) in sectors.iter().enumerate() {
+        let i = i + 1;
+        if !chip.write_sector(s, &reference[s..s + SECTOR])? {
+            failed.push(s);
+        }
+        if let Some(p) = progress.as_mut() {
+            p(i, sectors.len());
+        }
+        if i % 10 == 0 || i == sectors.len() {
+            say!("  {}/{}  {:.0}s  failed: {}", i, sectors.len(), hooks::now() - t, failed.len());
+        }
+    }
+    say!("== verify");
+    let mut bad = Vec::new();
+    for &s in sectors {
+        if chip.read_sector(s)? != reference[s..s + SECTOR] {
+            bad.push(s);
+        }
+    }
+    let prot = protected(chip)?;
+    say!("  written sectors : {}", if bad.is_empty() { "OK".to_string() } else { format!("MISMATCH {}", join(bad.iter().take(8).map(|s| format!("{s:#x}")), ", ")) });
+    say!("  bootloader + ISP block untouched: {}", if prot == prot0 { "yes" } else { "NO, THEY CHANGED. Do not power off, report this." });
+    if prot != prot0 {
+        return Ok(6);
+    }
+    if !bad.is_empty() || !failed.is_empty() {
+        say!("some sectors failed. Run the same command again, nothing is lost while the ISP block is alive.");
+        return Ok(5);
+    }
+    say!("done. The controller loads the new app at its next restart: wait up to 10 minutes or power the laptop off and on.");
+    Ok(0)
+}
+
+pub fn ref_and_layout(path: &str) -> R<(Vec<u8>, Descriptor)> {
+    let (r, kind) = load_image(path)?;
+    match describe(&r, &format!("reference {path} ({kind})")) {
+        Some(d) => Ok((r, d)),
+        None => Err(die("reference layout not recognized, refusing to write.", 4)),
+    }
+}
+
+/// "type YES to continue" unless --yes
+pub fn confirm(yes: bool, text: &str) -> R<()> {
+    if yes {
+        return Ok(());
+    }
+    say!("{text}");
+    match hooks::input("type YES to continue: ") {
+        None => Err(Stop::Fail("EOFError".into())),
+        Some(a) if a.trim() != "YES" => Err(die("cancelled", 1)),
+        _ => Ok(()),
+    }
+}
+
+/// home of the real user, also under sudo
+pub fn user_home() -> String {
+    if let Some(h) = hooks::home() {
+        return h;
+    }
+    #[cfg(unix)]
+    if let Ok(u) = std::env::var("SUDO_USER") {
+        if let Ok(c) = std::ffi::CString::new(u) {
+            let pw = unsafe { libc::getpwnam(c.as_ptr()) };
+            if !pw.is_null() {
+                let dir = unsafe { std::ffi::CStr::from_ptr((*pw).pw_dir) };
+                return dir.to_string_lossy().into_owned();
+            }
+        }
+    }
+    #[cfg(windows)]
+    let h = std::env::var("USERPROFILE");
+    #[cfg(not(windows))]
+    let h = std::env::var("HOME");
+    h.unwrap_or_else(|_| "~".into())
+}
+
+/// a copy of the chip in the home folder, never over an older one
+pub fn save_backup(img: &[u8]) -> R<String> {
+    let name = format!("itefix-backup-{}", hooks::stamp());
+    let home = std::path::PathBuf::from(user_home());
+    let mut path = home.join(format!("{name}.bin"));
+    let mut n = 1;
+    while path.exists() {
+        n += 1;
+        path = home.join(format!("{name}_{n}.bin"));
+    }
+    let p = path.to_string_lossy().into_owned();
+    std::fs::write(&path, img).map_err(|e| Stop::Fail(format!("{p}: {e}")))?;
+    #[cfg(unix)]
+    if let Ok(uid) = std::env::var("SUDO_UID") {
+        let gid = std::env::var("SUDO_GID").unwrap_or_else(|_| uid.clone());
+        if let (Ok(u), Ok(g)) = (uid.parse::<u32>(), gid.parse::<u32>()) {
+            let _ = std::os::unix::fs::chown(&path, Some(u), Some(g));
+        }
+    }
+    Ok(p)
+}
+
+fn version_num(e: &Json) -> i64 {
+    e.s("version").parse().unwrap_or(0)
+}
+
+/// a clean firmware for this chip from firmware/index.json on GitHub: same model, same version branch as
+/// the chip, same slot table place, and the bootloader + ISP block of the file must match the chip (ASUS
+/// changed the bootloader between some versions), newest first. official images without an ISP block
+/// (GA503) are compared on the bootloader only, plan() checks the rest.
+pub fn repo_dump_for(img: &[u8], model: Option<&str>, get: Get, slot: usize) -> (Option<Vec<u8>>, Option<Json>) {
+    let index = match get(&format!("{FW_BASE}index.json")).and_then(|b| json::parse(&String::from_utf8_lossy(&b))) {
+        Ok(j) => j,
+        Err(e) => {
+            say!("  could not download the firmware list ({e}). check the internet connection.");
+            return (None, None);
+        }
+    };
+    let models: BTreeSet<String> = index.arr().iter().map(|e| e.s("model").to_uppercase()).collect();
+    let mut want = model.map(|m| m.to_uppercase()).filter(|m| models.contains(m));
+    if want.is_none() {
+        let dmi = hooks::model_name().to_uppercase();
+        let tokens: BTreeSet<&str> = dmi.split(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit())).collect();
+        let mut by_len: Vec<&String> = models.iter().collect();
+        by_len.sort_by(|a, b| b.len().cmp(&a.len()));
+        want = by_len.into_iter().find(|m| tokens.contains(m.as_str())).cloned();
+    }
+    let Some(want) = want else { return (None, None) };
+    let boot = sha256_hex(&img[..0x2000]);
+    let field = if slot == 0 { "app_a" } else { "app_b" };
+    let mut cands: Vec<&Json> = index
+        .arr()
+        .iter()
+        .filter(|e| e.s("model").to_uppercase() == want && e.get(field).and_then(|v| v.str()).unwrap_or("OK") == "OK")
+        .collect();
+    let branches = chip_branches(img);
+    let first = |e: &Json| e.s("version").chars().next().unwrap_or(' ');
+    if branches.len() > 1 {
+        say!("  your chip has firmware names from more than one branch (.{}xx), maybe a leaked bit in a name. not guessing.",
+             join(branches.iter(), "xx, ."));
+        return (None, None);
+    }
+    if !branches.is_empty() {
+        let other: Vec<&Json> = cands.iter().copied().filter(|e| !branches.contains(&first(e))).collect();
+        cands.retain(|e| branches.contains(&first(e)));
+        if !other.is_empty() && cands.is_empty() {
+            say!("  the repo has {want} only as {}, your chip runs .{}xx. that's another branch (most likely another keyboard variant), not using it",
+                 join(other.iter().map(|e| format!(".{}", e.s("version"))), ", "), join(branches.iter(), "/"));
+        }
+    } else {
+        cands.retain(|e| e.get("boot_sha256").and_then(|v| v.str()) == Some(boot.as_str()));
+        if cands.iter().map(|e| first(e)).collect::<BTreeSet<char>>().len() > 1 {
+            say!("  can't read which firmware branch your chip runs, and the repo has more than one. not guessing.");
+            return (None, None);
+        }
+    }
+    cands.sort_by_key(|e| (e.get("boot_sha256").and_then(|v| v.str()) != Some(boot.as_str()), -version_num(e)));
+    let mine = find_descriptor(img);
+    for entry in cands {
+        say!("  trying {} firmware .{} ({}) ...", entry.s("model"), entry.s("version"), entry.s("source"));
+        let data = match get(&format!("{FW_BASE}{}", entry.s("file"))) {
+            Ok(d) => d,
+            Err(e) => {
+                say!("    download failed ({e})");
+                continue;
+            }
+        };
+        if sha256_hex(&data) != entry.s("sha256") {
+            say!("    downloaded file is damaged (sha256 mismatch), skipping");
+            continue;
+        }
+        let reference = load_image_bytes(&data);
+        let theirs = find_descriptor(&reference);
+        match (mine, theirs) {
+            (Some(m), Some(t)) if m.offset == t.offset => {}
+            _ => {
+                say!("    its slot table is somewhere else than on your chip, skipping");
+                continue;
+            }
+        }
+        let mut prot: Vec<usize> = (0..0x2000).step_by(SECTOR).collect();
+        if !isp_blank(&reference) {
+            prot.extend((ISP_BLOCK.0..ISP_BLOCK.1).step_by(SECTOR));
+        }
+        let bad = prot.iter().any(|&o| matches!(leak_class(&img[o..o + SECTOR], &reference[o..o + SECTOR]), Some(Diff::Other(_))));
+        if bad {
+            say!("    its bootloader is a different build than the one on your chip, skipping");
+            continue;
+        }
+        say!("    bootloader matches your chip, using this one");
+        return (Some(data), Some(entry.clone()));
+    }
+    (None, None)
+}
+
+/// what the window shows about a repair
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Facts {
+    pub backup: Option<String>,
+    /// model and version were read (they can still be None)
+    pub described: bool,
+    pub model: Option<String>,
+    pub version: Option<String>,
+    /// "layout" or "no-clean" before those refusals
+    pub why: Option<&'static str>,
+    /// (copy, "repo" | "own")
+    pub jobs: Option<Vec<(char, &'static str)>>,
+    /// the model of the file that gets written
+    pub source_model: Option<String>,
+    /// a download failed
+    pub offline: bool,
+}
+
+impl Facts {
+    /// the same keys the Python version filled in, for the tests
+    pub fn to_json(&self) -> Json {
+        let s = |v: &Option<String>| v.clone().map(Json::Str).unwrap_or(Json::Null);
+        let mut kv = Vec::new();
+        if self.described {
+            kv.push(("model".to_string(), s(&self.model)));
+            kv.push(("version".to_string(), s(&self.version)));
+        }
+        if let Some(w) = self.why {
+            kv.push(("why".to_string(), Json::Str(w.into())));
+        }
+        if let Some(m) = &self.source_model {
+            kv.push(("source_model".to_string(), Json::Str(m.clone())));
+        }
+        if let Some(j) = &self.jobs {
+            kv.push(("jobs".to_string(), Json::Arr(j.iter().map(|(a, b)| Json::Arr(vec![Json::Str(a.to_string()), Json::Str(b.to_string())])).collect())));
+        }
+        if self.offline {
+            kv.push(("offline".to_string(), Json::Bool(true)));
+        }
+        Json::Obj(kv)
+    }
+}
+
+pub type Ask<'a> = &'a mut dyn FnMut(&str, &Facts) -> Option<String>;
+
+/// backup, pick what to write, write it. progress(done, total) after every sector
+pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut progress: Option<&mut dyn FnMut(usize, usize)>, facts: &mut Facts) -> R<i32> {
+    say!("== step 1: reading your keyboard chip (nothing is written yet)");
+    let img = chip.read_range(0, CHIP_SIZE)?;
+    let again = chip.read_range(0, CHIP_SIZE)?;
+    if img != again {
+        say!("  two reads gave different data, some cells are really weak. using the first read.");
+    }
+    if backup {
+        let p = save_backup(&img)?;
+        say!("  backup saved: {p}  (keep it, it's a copy of your chip)");
+        facts.backup = Some(p);
+    }
+    let Some(d) = describe(&img, "your chip") else {
+        facts.why = Some("layout");
+        return Err(die("this keyboard chip has a layout itefix doesn't know (for example ITE8259 on the 2025 Flow Z13). nothing was written. please open an issue with the text above.", 4));
+    };
+    let (model, version) = chip_firmware(&img);
+    facts.described = true;
+    facts.model = model.clone();
+    facts.version = version.clone();
+
+    say!("== step 2: choosing what to write");
+    // every broken copy gets repaired if there is a clean one for it. the bootloaders differ: some start the
+    // other copy when one is broken (GA402XZ #9, GU603VV #11), some stay stuck until A is whole again, even
+    // with B fine and selected in the table (G713QR #4, ProArt P16 #3)
+    let first = (d.select & 1) as usize;
+    let order = [first, 1 - first];
+    let state = [slot_state(&img, d.slots[0]), slot_state(&img, d.slots[1])];
+    let mut jobs: Vec<(usize, Option<Vec<u8>>)> = Vec::new();
+    let mut missing = Vec::new();
+    for &i in &order {
+        if state[i] != "bad" {
+            continue;
+        }
+        say!("  your app {} is damaged. looking for a clean one for {} in the repo ...", ab(i), model.as_deref().unwrap_or("your model"));
+        let (data, entry) = repo_dump_for(&img, model.as_deref(), get, i);
+        let (Some(data), Some(entry)) = (data, entry) else {
+            missing.push(i);
+            continue;
+        };
+        let reference = load_image_bytes(&data);
+        if find_descriptor(&reference).is_none() {
+            return Err(die("the downloaded dump has an unknown layout, refusing.", 4));
+        }
+        if Some(entry.s("version")) != version.as_deref() {
+            say!("  your chip has firmware .{}, this file is .{}. app {} will be written over.",
+                 version.as_deref().unwrap_or("None"), entry.s("version"), ab(i));
+        }
+        jobs.push((i, Some(reference)));
+        facts.source_model = Some(entry.s("model").to_string());
+    }
+    if jobs.is_empty() {
+        let good: Vec<usize> = order.iter().copied().filter(|&i| state[i] == "ok").collect();
+        if good.is_empty() {
+            facts.why = Some("no-clean");
+            return Err(die(format!("no clean dump for {} yet. nothing was written. open an issue on https://github.com/{REPO} with the text above, maybe someone can share one.",
+                                   model.as_deref().unwrap_or("this model")), 4));
+        }
+        let i = good[0];
+        if !missing.is_empty() {
+            say!("  nothing clean in the repo for app {}. your own app {} is fine, writing that one fresh instead. on some laptops the chip stays stuck while one copy is broken (#3, #4), then this won't help: open an issue with the text above.",
+                 join(missing.iter().map(|&k| ab(k)), ", "), ab(i));
+        } else {
+            say!("  your own firmware (app {}) is still readable and its checksum is fine. writing it back fresh, that's exactly what fixed the first laptop.", ab(i));
+        }
+        jobs = vec![(i, None)];
+    } else if !missing.is_empty() {
+        say!("  app {} stays as it is, nothing clean for it in the repo.", join(missing.iter().map(|&k| ab(k)), ", "));
+    }
+
+    facts.jobs = Some(jobs.iter().map(|(i, r)| (ab(*i), if r.is_none() { "own" } else { "repo" })).collect());
+    let mut plans = Vec::new();
+    for (i, r) in &jobs {
+        chip.writable = slot_sectors(d.slots[*i]).into_iter().collect();
+        let reference: &[u8] = r.as_deref().unwrap_or(&img);
+        plans.push((*i, plan(chip, reference, &d, &ab(*i).to_string(), r.is_some())?));
+    }
+    let total: usize = plans.iter().map(|p| p.1.len()).sum();
+    if !yes {
+        say!("\nabout to rewrite app {} of the keyboard firmware ({total} small blocks, under a minute).", join(plans.iter().map(|p| ab(p.0)), " and "));
+        say!("keep the laptop on the charger and don't close the lid.");
+        match ask("type YES and press Enter to continue: ", facts) {
+            None => return Err(Stop::Fail("EOFError".into())),
+            Some(a) if a.trim() != "YES" => return Err(die("cancelled, nothing was written", 1)),
+            _ => {}
+        }
+    }
+    say!("== step 3: writing");
+    let (mut done, mut rc) = (0, 0);
+    for (k, (i, sectors)) in plans.iter().enumerate() {
+        chip.writable = slot_sectors(d.slots[*i]).into_iter().collect();
+        say!("  app {}", ab(*i));
+        let reference: &[u8] = jobs[k].1.as_deref().unwrap_or(&img);
+        rc = match progress.as_mut() {
+            Some(p) => {
+                let base = done;
+                let mut f = |kk: usize, _n: usize| p(base + kk, total);
+                write(chip, reference, sectors, Some(&mut f))?
+            }
+            None => write(chip, reference, sectors, None)?,
+        };
+        done += sectors.len();
+        if rc != 0 {
+            break;
+        }
+    }
+    if rc == 0 {
+        say!("\nDONE. now either wait up to 10 minutes, or shut the laptop down completely and turn it on again.");
+        say!("if the keyboard works after that, it's fixed.");
+        if let Some(m) = &model {
+            if jobs.iter().all(|(_, r)| r.is_none()) {
+                say!("if your model ({m}) is not in https://github.com/{REPO}/tree/main/firmware yet, please share your backup file there (open an issue, 'share a dump'). it helps the next person.");
+            }
+        }
+    }
+    Ok(rc)
+}

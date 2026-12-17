@@ -26,7 +26,7 @@ pub fn cmd_status() -> R<i32> {
         say!("next step: 'itefix dump' (read only), then 'itefix info <dump>'.");
         return Ok(3);
     }
-    if cfg!(unix) && hooks::euid() != 0 {
+    if cfg!(target_os = "linux") && hooks::euid() != 0 {
         say!("nothing found. Try again with sudo.");
     } else {
         say!("no ASUS N-KEY or ITE Upgrade Mode device found.");
@@ -103,7 +103,7 @@ pub fn cmd_auto(reference: &str) -> R<i32> {
 }
 
 pub fn cmd_fix(yes: bool) -> R<i32> {
-    if cfg!(unix) && hooks::euid() != 0 {
+    if cfg!(target_os = "linux") && hooks::euid() != 0 {
         return Err(die("run it with sudo:  sudo itefix fix", 1));
     }
     let devs = find_devices();
@@ -377,7 +377,7 @@ pub fn run(args: &[String]) -> R<i32> {
 
 #[cfg(windows)]
 fn gui() -> R<i32> {
-    Ok(crate::win::run(None))
+    Ok(crate::win::run(None, false))
 }
 
 #[cfg(not(windows))]

@@ -200,7 +200,7 @@ fn run(s: &Json, tmp: &str) -> Vec<(String, Json)> {
         Some(Ok(c)) => (Json::Num(c as f64), Json::Null),
         Some(Err(e)) => (Json::Null, stop_json(e)),
     };
-    let norm = |t: &str| t.replace(tmp, "<TMP>");
+    let norm = |t: &str| t.replace(tmp, "<TMP>").replace("<TMP>\\", "<TMP>/");
     let (o, e) = text.borrow().clone();
     res.push(("out".into(), Json::Str(norm(&o))));
     res.push(("err".into(), Json::Str(norm(&e))));
@@ -240,7 +240,10 @@ fn same_as_python() {
     let gold = json::parse(&std::fs::read_to_string("tests/golden.json").unwrap()).unwrap();
     let only = std::env::var("ONLY").unwrap_or_default();
     let pairs: Vec<(Json, Json)> = sc.arr().iter().cloned().zip(gold.arr().iter().cloned())
-        .filter(|(s, _)| only.is_empty() || s.s("name").contains(&only)).collect();
+        .filter(|(s, _)| only.is_empty() || s.s("name").contains(&only))
+        // "run it with sudo" exists on Linux only
+        .filter(|(s, _)| cfg!(target_os = "linux") || s.get("root").and_then(|r| r.bool()) != Some(false))
+        .collect();
     let n = std::thread::available_parallelism().map(|x| x.get()).unwrap_or(4);
     let chunks: Vec<Vec<(Json, Json)>> = pairs.chunks(pairs.len().div_ceil(n).max(1)).map(|c| c.to_vec()).collect();
     let version = format!("itefix {}", itefix::VERSION);

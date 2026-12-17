@@ -42,9 +42,9 @@ curl -fsSL https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/
 sudo itefix status
 ```
 
-винда: скачай [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) и открой. это окно, которое делает `status` и `fix` одной кнопкой и спрашивает перед записью. он не подписан, поэтому винда скажет "Система Windows защитила ваш компьютер": Подробнее, Выполнить в любом случае. собирает его сам GitHub из `itefix.py` ([workflow](.github/workflows/release.yml)), sha256 лежит рядом на странице релиза. `itefix-cli.exe` на [странице релиза](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) это та же программа с командами ниже, для терминала.
+винда: скачай [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) и открой. это окно, которое делает `status` и `fix` одной кнопкой и спрашивает перед записью. он не подписан, поэтому винда скажет "Система Windows защитила ваш компьютер": Подробнее, Выполнить в любом случае. собирает его сам GitHub из кода в этой репе ([workflow](.github/workflows/release.yml)), sha256 лежит рядом на странице релиза. `itefix-cli.exe` на [странице релиза](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) это та же программа с командами ниже, для терминала.
 
-или через PowerShell, та же программа скриптом на питоне:
+или через PowerShell, те же команды для терминала (качает itefix-cli.exe без браузера):
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex
@@ -58,7 +58,7 @@ sudo itefix fix        # линукс
 itefix fix             # винда
 ```
 
-это один файл на питоне без зависимостей. если питона нет, установщик на винде поставит его через winget. ниже по шагам то же самое что делает `fix`, если хочешь руками.
+это одна маленькая программа, больше ничего ставить не надо. ниже по шагам то же самое что делает `fix`, если хочешь руками.
 
 ## что делать если у тебя так же
 
@@ -98,7 +98,7 @@ itefix fix             # винда
 - запись проверял на своём GU605MI под линуксом. с тех пор люди чинили и из винды ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1) GA402XV, [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6) GA401QC), так что виндовая часть на железе работает. я бы всё равно брал лайв флешку с линуксом
 - ноут на зарядке и крышку пока пишет не закрывать
 
-`itefix selftest` гоняет всю логику записи на симуляции чипа, без железа.
+`itefix selftest` гоняет всю логику записи на симуляции чипа, без железа. написано на Rust, собрать самому: `cargo build --release`. `cargo test` прогоняет 585 записанных запусков старой версии на питоне на симуляции чипа и проверяет, что каждый байт в чип и каждая строка вывода те же самые.
 
 ## моя история
 

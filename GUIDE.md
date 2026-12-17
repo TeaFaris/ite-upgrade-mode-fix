@@ -33,7 +33,7 @@ the exe doesn't start, the antivirus deleted it, or you're on Linux? then the st
    irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex
    ```
 4. right click inside the terminal window, the line gets pasted. press **Enter**
-5. if it asks about installing Python, say yes and wait. at the end it says `installed`
+5. wait a few seconds. at the end it says `installed`
 6. close the window and open the terminal again (like in 1 and 2)
 
 **Linux:** open a terminal and paste

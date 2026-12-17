@@ -1,19 +1,24 @@
-# builds itefix.exe (the window) and itefix-cli.exe (the commands) from itefix.py on GitHub's own Windows
-# machine, so anyone can see exactly what went into them. a tag v* also puts them on the releases page.
-name: itefix.exe
+# builds itefix.exe (the window), itefix-cli.exe (the commands) and itefix-linux-x86_64 from the code in
+# this repo on GitHub's own machines, so anyone can see exactly what went into them. a tag v* also puts
+# them on the releases page, a tag with a "-" (v1.0.0-beta.1) as a pre-release.
+name: build
 
 on:
   push:
     tags: ['v*']
     branches: ['**']
-    paths: ['itefix.py', 'tools/itefix.ico', '.github/workflows/release.yml']
+    paths: ['src/**', 'tests/**', 'res/**', 'build.rs', 'Cargo.toml', 'Cargo.lock', '.cargo/**', 'tools/**',
+            'firmware/**', 'docs/models/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: never
+
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -21,32 +26,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-
-      - name: test the script (the window too, this python has tkinter)
-        run: |
-          $out = python itefix.py selftest | Out-String
-          Write-Host $out
-          if ($out -notmatch 'selftest OK' -or $out -match 'window skipped') { throw 'selftest failed' }
+      - name: test (the same 585 cases as the Python version, the selftest, the window logic)
+        run: cargo test --release --locked
 
       - name: build
+        run: cargo build --release --locked --bin itefix --bin itefix-cli
+
+      - name: no runtime DLLs a fresh Windows may not have (the C runtime is linked in)
         run: |
-          python -m pip install pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.11
-          pyinstaller --onefile --windowed --icon tools\itefix.ico --name itefix itefix.py
-          pyinstaller --onefile --console --icon tools\itefix.ico --name itefix-cli itefix.py
+          foreach ($f in 'itefix.exe', 'itefix-cli.exe') {
+            $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target\release\$f"))
+            if ($text -match '(?i)vcruntime\d+\.dll|api-ms-win-crt-[a-z0-9-]+\.dll|msvcp\d+\.dll') { throw "$f imports $($Matches[0])" }
+          }
 
       - name: test itefix-cli.exe
         run: |
-          $ver = (& .\dist\itefix-cli.exe --version).Trim()
+          $exe = 'target\release\itefix-cli.exe'
+          $ver = (& $exe --version).Trim()
           Write-Host "version: $ver"
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and "v$ver" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME but itefix says $ver" }
-          $out = & .\dist\itefix-cli.exe selftest | Out-String
+          $out = & $exe selftest | Out-String
           Write-Host $out
           if ($out -notmatch 'selftest OK') { throw 'selftest failed' }
           # double click: no keyboard controller on this machine, it has to say so and wait for Enter
-          $out = '' | & .\dist\itefix-cli.exe | Out-String
+          $out = '' | & $exe | Out-String
           Write-Host $out
           if ($out -notmatch 'keyboard controller not found') { throw 'double click mode did not run' }
           if ($out -notmatch 'press Enter to close') { throw 'window would close by itself' }
@@ -54,7 +57,7 @@ jobs:
 
       - name: test itefix.exe (has to open its window)
         run: |
-          Start-Process dist\itefix.exe
+          Start-Process target\release\itefix.exe
           $ok = $false
           for ($i = 0; $i -lt 40 -and -not $ok; $i++) {
             Start-Sleep 1
@@ -66,24 +69,68 @@ jobs:
 
       - name: checksums
         run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
           foreach ($f in 'itefix.exe', 'itefix-cli.exe') {
+            Copy-Item target\release\$f dist\$f
             $h = (Get-FileHash dist\$f -Algorithm SHA256).Hash.ToLower()
             "$h  $f" | Out-File -Encoding ascii -NoNewline dist\$f.sha256
-            Write-Host "sha256 $h  $f"
+            Write-Host "sha256 $h  $f  $((Get-Item dist\$f).Length) bytes"
           }
 
       - uses: actions/upload-artifact@v5
         with:
-          name: itefix-exe
-          path: |
-            dist/itefix.exe
-            dist/itefix.exe.sha256
-            dist/itefix-cli.exe
-            dist/itefix-cli.exe.sha256
+          name: itefix-windows
+          path: dist/
 
-  # only this job can write, and it runs no code from the repo or from PyPI, it just uploads what build made
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: test
+        run: cargo test --release --locked
+
+      - name: model pages and firmware list are up to date
+        run: |
+          cargo run --release --locked -p itefix-tools -- index
+          cargo run --release --locked -p itefix-tools -- pages --check
+          git diff --exit-code firmware
+
+      - name: build (static, runs on any x86_64 Linux)
+        run: |
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --release --locked --target x86_64-unknown-linux-musl --bin itefix
+
+      - name: test the binary
+        run: |
+          exe=target/x86_64-unknown-linux-musl/release/itefix
+          file $exe
+          ver=$($exe --version)
+          echo "version: $ver"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$ver" != "$GITHUB_REF_NAME" ]; then echo "tag $GITHUB_REF_NAME but itefix says $ver"; exit 1; fi
+          $exe selftest | tee out.txt
+          grep -q 'selftest OK' out.txt
+
+      - name: checksum
+        run: |
+          mkdir dist
+          cp target/x86_64-unknown-linux-musl/release/itefix dist/itefix-linux-x86_64
+          cd dist
+          printf '%s  %s' "$(sha256sum itefix-linux-x86_64 | cut -d' ' -f1)" itefix-linux-x86_64 > itefix-linux-x86_64.sha256
+          cat itefix-linux-x86_64.sha256; echo; ls -l
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: itefix-linux
+          path: dist/
+
+  # only this job can write, and it runs no code from the repo, it just uploads what the builds made
   release:
-    needs: build
+    needs: [windows, linux]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -92,8 +139,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          name: itefix-exe
           path: dist
+          merge-multiple: true
 
       - name: release
         env:
@@ -101,12 +148,15 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
+          ls -l dist
           # the notes are the text of the annotated tag
           read -r type sha < <(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
           if [ "$type" = tag ]; then gh api "repos/$REPO/git/tags/$sha" --jq .message > notes.md; else echo "itefix $TAG" > notes.md; fi
           cat notes.md
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
           if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber --repo "$REPO"
           else
-            gh release create "$TAG" dist/* --title "itefix $TAG" --notes-file notes.md --repo "$REPO"
+            gh release create "$TAG" dist/* --title "itefix $TAG" --notes-file notes.md $pre --repo "$REPO"
           fi

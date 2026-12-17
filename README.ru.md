@@ -1,6 +1,8 @@
 # Не работает клавиатура ASUS ROG, висит "ITE Upgrade Mode" (048D:89DB)? Как я свою починил
 
-[English version](README.md) | **не шаришь в компах? [простой гайд по шагам](GUIDE.ru.md)**
+**винда: [скачай itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe), открой, нажми «Исправить клавиатуру».** все шаги с картинками на [сайте](https://teafaris.github.io/ite-upgrade-mode-fix/ru/).
+
+[English version](README.md) | не шаришь в компах? [простой гайд по шагам](GUIDE.ru.md)
 
 короче на моём ASUS ROG Zephyrus G16 (GU605MI) умерла встроенная клава. не пара клавиш, а вся, даже в биосе. тачпад и кнопка питания при этом работали. в линуксе `lsusb` показывал вот это
 
@@ -40,7 +42,9 @@ curl -fsSL https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/
 sudo itefix status
 ```
 
-винда (PowerShell):
+винда: скачай [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) и открой. это окно, которое делает `status` и `fix` одной кнопкой и спрашивает перед записью. он не подписан, поэтому винда скажет "Система Windows защитила ваш компьютер": Подробнее, Выполнить в любом случае. собирает его сам GitHub из `itefix.py` ([workflow](.github/workflows/release.yml)), sha256 лежит рядом на странице релиза. `itefix-cli.exe` на [странице релиза](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) это та же программа с командами ниже, для терминала.
+
+или через PowerShell, та же программа скриптом на питоне:
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex

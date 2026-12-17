@@ -4,6 +4,18 @@ for people who aren't into computers. step by step, about 15 minutes. if somethi
 
 [по-русски](GUIDE.ru.md) | [detailed version](README.md)
 
+## Windows, the easy way
+
+1. plug in the charger. no USB keyboard needed for this way, the touchpad is enough
+2. download [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) and open it (double click, it's in your Downloads folder)
+3. Windows will probably show a blue window "Windows protected your PC". click **More info**, then **Run anyway**. the program isn't signed, a certificate costs money every year
+4. a window opens and checks the keyboard chip. if it says the chip is stuck in update mode, click **Repair keyboard**. it saves a backup, finds the right firmware and asks before writing: click **Write**. under a minute. don't close the lid, don't turn it off
+5. when it says **Firmware written successfully**: hold **Shift** and click **Shut down**, wait 30 seconds, turn the laptop on
+
+pictures of every step are on the [website](https://teafaris.github.io/ite-upgrade-mode-fix/).
+
+the exe doesn't start, the antivirus deleted it, or you're on Linux? then the steps below, they do the same with a terminal.
+
 ## what you need
 
 - any USB keyboard, plug it into the laptop (the built-in one doesn't work, right)
@@ -58,7 +70,7 @@ while it writes (less than a minute): **don't close the lid, don't turn it off, 
 
 ## step 4. restart
 
-when it says **`DONE`**: shut the laptop down completely (Start, Shut down, not Restart), wait 30 seconds, turn it on.
+when it says **`DONE`**: shut the laptop down completely, wait 30 seconds, turn it on. on Windows hold **Shift** while you click Shut down, a normal shut down there doesn't really turn things off.
 
 keyboard works? fixed. one more thing: don't delete `itefix-backup-...bin`, put it in the cloud or on your phone. and if you can, [share it here](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose) ("share a dump" template, zip the file first), it helps the next person with the same laptop.
 

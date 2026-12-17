@@ -1,6 +1,8 @@
 # ASUS ROG keyboard dead, stuck in "ITE Upgrade Mode" (048D:89DB)? How I fixed mine
 
-[Русская версия](README.ru.md) | **not into computers? [simple step by step guide](GUIDE.md)**
+**Windows: [download itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe), open it, click Repair keyboard.** pictures of every step on the [website](https://teafaris.github.io/ite-upgrade-mode-fix/).
+
+[Русская версия](README.ru.md) | not into computers? [simple step by step guide](GUIDE.md)
 
 so the built-in keyboard on my ASUS ROG Zephyrus G16 (GU605MI) died. not a few keys, the whole thing, even in BIOS. touchpad and power button still worked. on Linux `lsusb` showed this
 
@@ -40,7 +42,9 @@ curl -fsSL https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/
 sudo itefix status
 ```
 
-Windows (PowerShell):
+Windows: download [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) and open it. it's a window that does `status` and `fix` with one button and asks before writing. it isn't signed, so Windows says "Windows protected your PC": More info, Run anyway. it's built from `itefix.py` by GitHub itself ([the workflow](.github/workflows/release.yml)), the sha256 is next to it on the releases page. `itefix-cli.exe` on the [releases page](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) is the same program with the commands below, for the terminal.
+
+or with PowerShell, same program as a python script:
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex

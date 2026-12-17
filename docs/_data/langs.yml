@@ -1,0 +1,5 @@
+- {code: en, name: English, url: /}
+- {code: ru, name: Русский, url: /ru/}
+- {code: es, name: Español, url: /es/}
+- {code: pt, name: Português, url: /pt/}
+- {code: zh, name: 中文, url: /zh/}

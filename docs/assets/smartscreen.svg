@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="330" viewBox="0 0 920 330" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="920" height="330" fill="#ffffff"/>
+  <g>
+    <rect x="10" y="10" width="440" height="300" fill="#1e5aa8"/>
+    <text x="30" y="62" font-size="26" fill="#fff">Windows protected your PC</text>
+    <text x="30" y="100" font-size="14" fill="#fff">Microsoft Defender SmartScreen prevented an</text>
+    <text x="30" y="120" font-size="14" fill="#fff">unrecognized app from starting. Running this app</text>
+    <text x="30" y="140" font-size="14" fill="#fff">might put your PC at risk.</text>
+    <text x="30" y="170" font-size="14" fill="#fff" text-decoration="underline">More info</text>
+    <ellipse cx="62" cy="165" rx="50" ry="17" fill="none" stroke="#e8352e" stroke-width="4"/>
+    <circle cx="128" cy="152" r="14" fill="#e8352e"/><text x="123" y="158" font-size="16" font-weight="bold" fill="#fff">1</text>
+    <rect x="330" y="262" width="100" height="32" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="350" y="283" font-size="14" fill="#fff">Don't run</text>
+  </g>
+  <g>
+    <rect x="470" y="10" width="440" height="300" fill="#1e5aa8"/>
+    <text x="490" y="62" font-size="26" fill="#fff">Windows protected your PC</text>
+    <text x="490" y="100" font-size="14" fill="#fff">Microsoft Defender SmartScreen prevented an</text>
+    <text x="490" y="120" font-size="14" fill="#fff">unrecognized app from starting. Running this app</text>
+    <text x="490" y="140" font-size="14" fill="#fff">might put your PC at risk.</text>
+    <text x="490" y="180" font-size="14" fill="#fff">App:          itefix.exe</text>
+    <text x="490" y="202" font-size="14" fill="#fff">Publisher:  Unknown publisher</text>
+    <rect x="680" y="262" width="110" height="32" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="700" y="283" font-size="14" fill="#fff">Run anyway</text>
+    <rect x="800" y="262" width="100" height="32" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="820" y="283" font-size="14" fill="#fff">Don't run</text>
+    <rect x="673" y="255" width="124" height="46" fill="none" stroke="#e8352e" stroke-width="4"/>
+    <circle cx="672" cy="250" r="14" fill="#e8352e"/><text x="667" y="256" font-size="16" font-weight="bold" fill="#fff">2</text>
+  </g>
+</svg>

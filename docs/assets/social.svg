@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1280" height="640" fill="#155799"/>
+  <rect width="1280" height="640" fill="#159957" opacity="0.35"/>
+  <text x="80" y="190" font-size="64" font-weight="bold" fill="#fff">ASUS ROG keyboard dead,</text>
+  <text x="80" y="270" font-size="64" font-weight="bold" fill="#fff">even in BIOS?</text>
+  <text x="80" y="360" font-size="36" fill="#e8f4ff">stuck in ITE Upgrade Mode (048D:89DB)</text>
+  <text x="80" y="420" font-size="36" fill="#e8f4ff">itefix: free fix, Windows and Linux</text>
+  <text x="80" y="560" font-size="28" fill="#cfe6ff" font-family="DejaVu Sans Mono, monospace">github.com/TeaFaris/ite-upgrade-mode-fix</text>
+</svg>

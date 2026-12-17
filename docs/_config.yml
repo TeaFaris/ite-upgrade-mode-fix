@@ -1,5 +1,5 @@
 title: ASUS ROG keyboard stuck in ITE Upgrade Mode (048D:89DB)
-description: ASUS ROG laptop keyboard dead even in BIOS, 048D:89DB ITE Upgrade Mode. Why it happens and how to fix it on Linux and Windows.
+description: ASUS ROG laptop keyboard dead even in BIOS, 048D:89DB ITE Upgrade Mode. Why it happens and how to fix it on Windows and Linux.
 lang: en
 url: https://teafaris.github.io
 baseurl: /ite-upgrade-mode-fix
@@ -7,3 +7,10 @@ theme: jekyll-theme-cayman
 plugins:
   - jekyll-seo-tag
   - jekyll-sitemap
+twitter:
+  card: summary_large_image
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: /assets/social.png

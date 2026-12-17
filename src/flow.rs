@@ -4,7 +4,7 @@
 use crate::chip::Chip;
 use crate::fix::{run_fix, Facts};
 use crate::hid::{controller_state, find_devices, Dev};
-use crate::out::Stop;
+use crate::out::{panic_text, Stop};
 use crate::say;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
@@ -84,10 +84,12 @@ impl Flow {
         };
         let mut progress = |done: usize, total: usize| (on.borrow_mut())(Event::Progress(done, total));
         let mut facts = Facts::default();
-        let result = match chip.map(Ok).unwrap_or_else(Chip::open) {
+        // a bug must not take the window down with it: it ends as an error with its text in Details
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match chip.map(Ok).unwrap_or_else(Chip::open) {
             Err(e) => Err(e),
             Ok(mut chip) => run_fix(&mut chip, false, &get_wrap, backup, &mut ask, Some(&mut progress), &mut facts),
-        };
+        }))
+        .unwrap_or_else(|p| Err(Stop::Fail(panic_text(p))));
         drop(ask);
         facts.offline = offline.get();
         let (outcome, text) = match result {

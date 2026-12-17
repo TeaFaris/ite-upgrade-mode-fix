@@ -1,0 +1,5 @@
+# firmware images and the icon are bytes, never line endings
+*.bin binary
+*.ico binary
+*.png binary
+FGA* binary

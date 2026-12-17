@@ -570,3 +570,20 @@ mod tests {
         assert!(said.starts_with("selftest OK"));
     }
 }
+
+/// itefix.exe --demo: the window on a simulated controller stuck in ITE Upgrade Mode (app B broken,
+/// app A fine, nothing in the repo), to see every screen on a computer without the problem
+pub fn demo_flow() -> Flow {
+    let mut rnd = Rng(0x1D7FF_3C030);
+    let mut img = rnd.bytes(CHIP_SIZE);
+    img[0x3C000..].fill(0xFF);
+    put_u32s(&mut img, 0x3C030, &[0x2002, 0x1D7FF, 0x2000, 0x20002, 0x3B7FF, 0x20000]);
+    img[0x3C048] = 0;
+    put_u16(&mut img, 0x3C04A, 0x8252);
+    img[0x2010..0x2024].copy_from_slice(b"FGA00000.DEMO  .415\0");
+    checksum(&mut img, 0x2000, 0x1D7FF);
+    checksum(&mut img, 0x20000, 0x3B7FF);
+    img[0x21000] ^= 0x10;
+    let get: GetFn = Arc::new(|u: &str| if u.ends_with("index.json") { Ok(b"[]".to_vec()) } else { Err("404".into()) });
+    Flow::new(Some(vec![dev(ITE_VID, ITE_PID, "ITE Upgrade Mode")]), Some(Chip::new(SimChip::shared(&img).transport())), get, true)
+}

@@ -38,7 +38,7 @@ home: true
 
 ![itefix：固件写入成功](../assets/window-zh-3-done.png)
 
-**exe 打不开或者被杀毒软件删了？** 用 PowerShell：右键开始按钮，终端，粘贴这一行，回车：
+**exe 打不开？** 用 PowerShell：右键开始按钮，终端，粘贴这一行，回车：
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex

@@ -38,7 +38,7 @@ si es tu caso, el teclado en sí probablemente está bien. el chip que lo contro
 
 ![itefix: El firmware se escribió correctamente](../assets/window-es-3-done.png)
 
-**¿el exe no arranca o el antivirus lo borró?** hazlo con PowerShell: clic derecho en Inicio, Terminal, pega esto, Enter:
+**¿el exe no arranca?** hazlo con PowerShell: clic derecho en Inicio, Terminal, pega esto, Enter:
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex

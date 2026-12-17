@@ -38,7 +38,7 @@ se é você, o teclado em si provavelmente está bom. o chip que controla ele pe
 
 ![itefix: Firmware gravado com sucesso](../assets/window-pt-3-done.png)
 
-**o exe não abre ou o antivírus apagou?** faça pelo PowerShell: clique direito no Iniciar, Terminal, cole isto, Enter:
+**o exe não abre?** faça pelo PowerShell: clique direito no Iniciar, Terminal, cole isto, Enter:
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex

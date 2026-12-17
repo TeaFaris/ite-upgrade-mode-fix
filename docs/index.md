@@ -47,13 +47,13 @@ what it can also say:
 - **"No changes were made"**: there is no clean firmware for your laptop in the project yet. [open an issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose) and attach the backup file as a zip. often I can find the leaked bit by hand
 - anything else: click **Copy details**, then **Report a problem** and paste it there
 
-**the exe doesn't start or the antivirus deleted it?** do it with PowerShell instead. right click the Start button, Terminal, paste this, Enter:
+**the exe doesn't start?** do it with PowerShell instead. right click the Start button, Terminal, paste this, Enter:
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex
 ```
 
-close the window, open the Terminal again and type `itefix fix`. that's the same program, as a python script. if you like terminals: [itefix-cli.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) on the releases page has the same commands without installing anything. [step by step guide](https://github.com/TeaFaris/ite-upgrade-mode-fix/blob/main/GUIDE.md)
+close the window, open the Terminal again and type `itefix fix`. that's the same program, for the terminal. if you like terminals: [itefix-cli.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) on the releases page has the same commands without installing anything. [step by step guide](https://github.com/TeaFaris/ite-upgrade-mode-fix/blob/main/GUIDE.md)
 
 ## Linux
 

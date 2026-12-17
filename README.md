@@ -42,9 +42,9 @@ curl -fsSL https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/
 sudo itefix status
 ```
 
-Windows: download [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) and open it. it's a window that does `status` and `fix` with one button and asks before writing. it isn't signed, so Windows says "Windows protected your PC": More info, Run anyway. it's built from `itefix.py` by GitHub itself ([the workflow](.github/workflows/release.yml)), the sha256 is next to it on the releases page. `itefix-cli.exe` on the [releases page](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) is the same program with the commands below, for the terminal.
+Windows: download [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) and open it. it's a window that does `status` and `fix` with one button and asks before writing. it isn't signed, so Windows says "Windows protected your PC": More info, Run anyway. it's built from the code in this repo by GitHub itself ([the workflow](.github/workflows/release.yml)), the sha256 is next to it on the releases page. `itefix-cli.exe` on the [releases page](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) is the same program with the commands below, for the terminal.
 
-or with PowerShell, same program as a python script:
+or with PowerShell, the same commands for the terminal (downloads itefix-cli.exe without the browser):
 
 ```
 irm https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/install.ps1 | iex
@@ -58,7 +58,7 @@ sudo itefix fix        # Linux
 itefix fix             # Windows
 ```
 
-it's one python file, no dependencies. the Windows installer gets Python with winget if you don't have it. below is what `fix` does step by step, if you want to do it by hand.
+it's one small program, nothing else to install. below is what `fix` does step by step, if you want to do it by hand.
 
 ## what to do if you have this
 
@@ -98,7 +98,7 @@ honest answer: it writes firmware into a chip, so there is some risk. this is wh
 - I tested writing on my GU605MI on Linux. since then people fixed theirs from Windows too ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1) GA402XV, [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6) GA401QC), so the Windows part works on real hardware. a Linux live USB is still what I'd use
 - keep the laptop on the charger and don't close the lid while it writes
 
-`itefix selftest` runs all the write logic on a simulated chip, no hardware involved.
+`itefix selftest` runs all the write logic on a simulated chip, no hardware involved. it's written in Rust, to build it yourself: `cargo build --release`. `cargo test` replays 585 recorded runs of the old Python version on the simulated chip and checks that every byte sent to the chip and every line printed is the same.
 
 ## my story
 

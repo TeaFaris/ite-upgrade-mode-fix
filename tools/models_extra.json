@@ -1,0 +1,18 @@
+[
+ {"model": "GU605", "issues": [], "status": "fixed", "aka": ["GU605MI", "GU605MV", "GU605MY", "GU605MZ", "GU605MU"],
+  "note": "my own laptop (GU605MI), the first one fixed with itefix. the other GU605M variants are most likely the same"},
+ {"model": "GA402XV", "issues": [1], "status": "fixed", "note": "fixed with itefix on Windows, the one sector with a leaked bit was rewritten"},
+ {"model": "GA503QR", "issues": [2], "status": "fixed", "note": "fixed with the official ASUS keyboard tool after adding the Nkey_info registry value"},
+ {"model": "H7606WI", "issues": [3], "status": "fixed", "note": "one bit fixed in app B, the half written app A rewritten from the official ASUS CFU payload"},
+ {"model": "H7606WP", "issues": [3], "status": "fixed", "note": "app A was half written, rewritten from the official ASUS CFU payload, survives cold boots"},
+ {"model": "G713QR", "issues": [4], "status": "open", "note": "one leaked bit in app A, app B fine, waiting for the dump"},
+ {"model": "G533QS", "issues": [5], "status": "open", "note": "waiting for the dump"},
+ {"model": "GA401QC", "issues": [6], "status": "fixed", "note": "app A written from the official GA503QC .009, same bootloader"},
+ {"model": "GA402RJ", "issues": [7], "status": "open", "note": "waiting for the dump"},
+ {"model": "GU603ZW", "issues": [8], "status": "fixed", "note": "one leaked bit in app A cleared"},
+ {"model": "GA402XZ", "issues": [9, 12], "status": "fixed", "note": "one leaked bit in app B at 0x36C19 cleared"},
+ {"model": "GU603VV", "issues": [11], "status": "fixed", "note": "one leaked bit in app B at 0x272FF cleared, found without a clean dump"},
+ {"model": "GU603ZM", "issues": [13], "status": "fixed", "note": "one leaked bit in app A at 0x1918E cleared, found by comparing with the GU603ZW"},
+ {"model": "GX650PZ", "issues": [14], "status": "open", "note": "the leaked bit is found (0x1038D), waiting to hear if the fix worked"},
+ {"model": "G614PP", "issues": [], "status": "fixed", "note": "someone brought one back with kbfw, a tool that speaks the same protocol (link in the README)"}
+]

@@ -17,6 +17,9 @@ pub struct SimChip {
     pub trace: Sha256,
     /// the device drops the program command (C0) of this sector
     pub flaky: Option<usize>,
+    /// weak cells: (address, bits, reads so far). every other read shows the bits set, until the sector
+    /// is erased
+    pub weak: Vec<(usize, u8, usize)>,
 }
 
 impl SimChip {
@@ -30,6 +33,7 @@ impl SimChip {
             programmed: Vec::new(),
             trace: Sha256::new(),
             flaky: None,
+            weak: Vec::new(),
         }
     }
 
@@ -45,6 +49,14 @@ impl SimChip {
             let mut r = vec![0xD1, p[1], p[2], p[3], p[4]];
             let lo = a.min(self.mem.len());
             r.extend_from_slice(&self.mem[lo..(a + n).min(self.mem.len())]);
+            for w in &mut self.weak {
+                if (a..a + n).contains(&w.0) {
+                    w.2 += 1;
+                    if w.2 % 2 == 1 {
+                        r[5 + w.0 - a] |= w.1;
+                    }
+                }
+            }
             self.reply = r;
         } else if op == 0xC1 || op == 0xD0 || op == 0xC0 {
             let (off, n) = (p[1] as usize | (p[2] as usize) << 8, p[3] as usize);
@@ -62,6 +74,7 @@ impl SimChip {
                 *b = 0xFF;
             }
             self.erased.push(a);
+            self.weak.retain(|w| !(a..a + SECTOR).contains(&w.0));
         } else if op == 0xC3 {
             self.pending = Some(a24());
         }

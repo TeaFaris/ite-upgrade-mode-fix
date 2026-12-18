@@ -360,8 +360,29 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
     say!("== step 1: reading your keyboard chip (nothing is written yet)");
     let img = chip.read_range(0, CHIP_SIZE)?;
     let again = chip.read_range(0, CHIP_SIZE)?;
+    // the lowest value each byte showed. a leaked bit that sometimes still reads right is cleared here
+    let mut low = img.clone();
     if img != again {
-        say!("  two reads gave different data, some cells are really weak. using the first read.");
+        let more = [chip.read_range(0, CHIP_SIZE)?, chip.read_range(0, CHIP_SIZE)?];
+        let reads = [&img, &again, &more[0], &more[1]];
+        let weak: Vec<usize> = (0..CHIP_SIZE).filter(|&k| reads.iter().any(|r| r[k] != img[k])).collect();
+        say!("  the reads don't agree, some cells are really weak:");
+        for &k in weak.iter().take(8) {
+            let mut seen: Vec<u8> = Vec::new();
+            for r in &reads {
+                if !seen.contains(&r[k]) {
+                    seen.push(r[k]);
+                }
+            }
+            say!("    {k:#x}: {}", join(seen.iter().map(|v| format!("{v:02x}")), " / "));
+        }
+        if weak.len() > 8 {
+            say!("    and {} more", weak.len() - 8);
+        }
+        for &k in &weak {
+            low[k] = reads.iter().fold(0xFF, |acc, r| acc & r[k]);
+        }
+        say!("  using the first read.");
     }
     if backup {
         let p = save_backup(&img)?;
@@ -394,6 +415,19 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
         say!("  your app {} is damaged. looking for a clean one for {} in the repo ...", ab(i), model.as_deref().unwrap_or("your model"));
         let (data, entry) = repo_dump_for(&img, model.as_deref(), get, i);
         let (Some(data), Some(entry)) = (data, entry) else {
+            // no clean file, but a bit that reads differently can be the leak: if the lowest value of every
+            // byte that flips makes the checksum exactly right, that is the firmware as it was
+            let slot = d.slots[i];
+            let flips = (slot.0..=slot.1).filter(|&k| low[k] != img[k]).count();
+            if 0 < flips && flips <= 8 {
+                let mut fixed = img.clone();
+                fixed[slot.0..=slot.1].copy_from_slice(&low[slot.0..=slot.1]);
+                if slot_ok(&fixed, slot).0 {
+                    say!("  app {} can be repaired without a clean file: where the reads disagree, the lower value makes its checksum exactly right", ab(i));
+                    jobs.push((i, Some(fixed), "fixed"));
+                    continue;
+                }
+            }
             // no clean file, but a leak in empty space can be undone on the chip's own firmware
             if let Some(found) = lone_leaks(&img, d.slots[i]) {
                 say!("  app {} can be repaired without a clean file: the damage is in empty space, where the firmware has only zeros", ab(i));

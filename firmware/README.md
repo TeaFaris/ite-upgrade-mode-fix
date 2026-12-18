@@ -93,6 +93,7 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | G835LR | .317 | [FGA00000.G835LR.317](asus/G835LR/FGA00000.G835LR.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
 | G835LW | .317 | [FGA00000.G835LW.317](asus/G835LW/FGA00000.G835LW.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
 | G835LX | .317 | [FGA00000.G835LX.317](asus/G835LX/FGA00000.G835LX.317) | ASUS ROGNkeyFWupdate V4.8.3.003 | OK | OK |
+| GA401QM | .005 | [FGA01200.GA401QM.005.bin](GA401QM/FGA01200.GA401QM.005.bin) | dump from a real laptop (#16), one leaked bit in app A fixed, booted | OK | blank |
 | GA402XZ | .019 | [FGA00000.GA402XZ.019.bin](GA402XZ/FGA00000.GA402XZ.019.bin) | dump from a real laptop (#9, #12), one leaked bit in app B fixed, booted | BAD | OK |
 | GA503IC | .009 | [FGA01200.GA503IC.009.bin](asus/GA503IC/FGA01200.GA503IC.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GA503IC | .409 | [FGA01200.GA503IC.409.bin](asus/GA503IC/FGA01200.GA503IC.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
@@ -148,6 +149,10 @@ from rcouto1995 ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1
 
 from thatch45 ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)). Zephyrus Duo 16, firmware `FGA01400`, the same bootloader and 0x3FC00 layout as the GU603Z, app B blank. app A had one leaked bit at `0x1038D` (`59` -> `49`), in code: `sbi $r0, [$r6 + #0xa59]` that should be `#0xa49`. that function copies `0xa51..0xa57` to `0xa46..0xa4c` one byte at a time, and the same 16 bytes are in 67 other files here, always with `49`. found by lining the code up with the GU603ZM .404 (20446 of 25454 instructions match). the keyboard booted from exactly this A. by hand: `sudo itefix refresh --ref <file> --slots A`.
 
+## GA401QM .005
+
+from mohamedfashraf ([#16](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/16)). Zephyrus G14 2021, firmware `FGA01200`, the same bootloader and layout as the GA503 files in `asus/`. app A had one leaked bit at `0x16900` (`20` -> `00`): a lone byte in 40 KB of zeros after the code, where all 18 GA503 images have only zeros. with it cleared the keyboard works. by hand: `sudo itefix refresh --ref <file> --slots A`.
+
 ## by hand
 
 ```
@@ -180,6 +185,8 @@ if itefix fixed your keyboard, or your dump shows app A checksum OK, and your mo
 **GU603ZM .404** от rcouto1995 ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)). app B на этом поколении пустая, в app A был один утёкший бит на `0x1918E` (`04` -> `00`), посреди 33 КБ нулей в конце A. нашёлся без чистого дампа этой модели: это та же сборка, что GU603ZW .404 из [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8), app A отличается только суммой, названием и одним номером модели (`movi $r2, #0x402`, у ZW `0x403`). сумма в заголовке (`0xd7f1`) ровно как у ZW (`0xd7e6`) плюс название и номер модели, значит асус собирал её с `00` в этом месте. клава загрузилась ровно с этой A. руками: `sudo itefix refresh --ref <файл> --slots A`.
 
 **GX650PZ .304** от thatch45 ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)). Zephyrus Duo 16, прошивка `FGA01400`, тот же загрузчик и та же разметка с таблицей на 0x3FC00, что у GU603Z, app B пустая. в app A был один утёкший бит на `0x1038D` (`59` -> `49`), в коде: `sbi $r0, [$r6 + #0xa59]`, а должно быть `#0xa49`. эта функция по байту копирует `0xa51..0xa57` в `0xa46..0xa4c`, и те же 16 байт есть ещё в 67 файлах отсюда, везде с `49`. нашёлся сравнением кода с GU603ZM .404 (совпадают 20446 из 25454 инструкций). клава загрузилась ровно с этой A. руками: `sudo itefix refresh --ref <файл> --slots A`.
+
+**GA401QM .005** от mohamedfashraf ([#16](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/16)). Zephyrus G14 2021, прошивка `FGA01200`, тот же загрузчик и та же разметка, что у файлов GA503 в `asus/`. в app A был один утёкший бит на `0x16900` (`20` -> `00`): одинокий байт посреди 40 КБ нулей после кода, а у всех 18 образов GA503 там только нули. без него клава работает. руками: `sudo itefix refresh --ref <файл> --slots A`.
 
 **руками:** команды выше. `flash` откажется если загрузчик в файле не такой как в чипе, тогда бери другую версию своей модели. если версия та же что в чипе, вместо `flash` можно `refresh --ref`.
 

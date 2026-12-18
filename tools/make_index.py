@@ -21,6 +21,7 @@ EXTRACTED = {"asus/GA503": "ASUS ROG keyboard tool, shared in issue #2",
              "GU603VV/": "dump from a real laptop (#11), one leaked bit in app B fixed, booted",
              "GU603ZM/": "dump from a real laptop (#13), one leaked bit in app A fixed, booted",
              "GX650PZ/": "dump from a real laptop (#14), one leaked bit in app A fixed, booted",
+             "GA401QM/": "dump from a real laptop (#16), one leaked bit in app A fixed, booted",
              "H7606WP/": "dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted"}
 
 entries = []

@@ -14,6 +14,6 @@
  {"model": "GU603VV", "issues": [11], "status": "fixed", "note": "one leaked bit in app B at 0x272FF cleared, found without a clean dump"},
  {"model": "GU603ZM", "issues": [13], "status": "fixed", "note": "one leaked bit in app A at 0x1918E cleared, found by comparing with the GU603ZW"},
  {"model": "GX650PZ", "issues": [14], "status": "fixed", "note": "one leaked bit in app A at 0x1038D cleared, found by lining the code up with the GU603ZM"},
- {"model": "GA401QM", "issues": [15, 16], "status": "open", "note": "one leaked bit in app A, found (0x16900), waiting to hear if the fix worked"},
+ {"model": "GA401QM", "issues": [15, 16], "status": "fixed", "note": "one leaked bit in app A at 0x16900 cleared, a lone byte in empty space"},
  {"model": "G614PP", "issues": [], "status": "fixed", "note": "someone brought one back with kbfw, a tool that speaks the same protocol (link in the README)"}
 ]

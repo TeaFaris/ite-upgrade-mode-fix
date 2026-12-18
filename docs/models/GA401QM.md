@@ -11,9 +11,11 @@ the built-in keyboard of your GA401QM is dead everywhere, even in BIOS, the touc
 
 ## what I know about the GA401QM
 
-**no clean firmware for this model in the project yet.** itefix still reads the chip first. if only one of the two copies on it leaked and the other is fine, it writes the good one back fresh, sometimes that's enough. if it says "no clean dump", nothing was written: open an issue with your backup file. the leaked bit can often be found by hand (like in [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), [#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), [#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)).
+**clean firmware in this project.** `itefix fix` picks the right file by itself, even if the firmware on your chip is completely gone:
 
-**being looked at:** one leaked bit in app A, found (0x16900), waiting to hear if the fix worked ([#15](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/15), [#16](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/16)).
+- .005: dump from a real laptop (#16), one leaked bit in app A fixed, booted, only app A is clean, only that copy is used ([file](https://github.com/TeaFaris/ite-upgrade-mode-fix/blob/main/firmware/GA401QM/FGA01200.GA401QM.005.bin))
+
+**fixed before:** one leaked bit in app A at 0x16900 cleared, a lone byte in empty space ([#15](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/15), [#16](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/16)).
 
 ## fix it on Windows
 

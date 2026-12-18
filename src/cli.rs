@@ -56,6 +56,16 @@ pub fn cmd_dump(output: Option<&str>, passes: usize) -> R<i32> {
 }
 
 pub fn cmd_info(file: &str) -> R<i32> {
+    if let Some(flat) = std::fs::read(file).ok().as_deref().and_then(cfu_payload) {
+        let records = std::fs::metadata(file).map(|m| m.len() / 37).unwrap_or(0);
+        say!("== {file} (ASUS CFU payload, {records} records, sha256 {}...)", short_sha(&flat));
+        let names: std::collections::BTreeSet<String> =
+            strings_at(&flat, b"FGA").into_iter().map(|(_, n)| n.trim().to_string()).filter(|n| n.matches('.').count() == 2).collect();
+        let names: Vec<String> = names.into_iter().collect();
+        say!("  firmware   : {}", if names.is_empty() { "no FGA name found".to_string() } else { names.join(", ") });
+        say!("  apps       : {:#x} bytes, app A then app B. where one ends depends on the chip's layout, fix checks both checksums against it", flat.len());
+        return Ok(0);
+    }
     let (img, kind) = load_image(file)?;
     describe(&img, &format!("{file} ({kind}, sha256 {}...)", short_sha(&img)));
     Ok(0)

@@ -19,7 +19,7 @@ fn fix_weak(img: &[u8], weak: &[(usize, u8)]) -> (Result<i32, Stop>, Vec<u8>, us
     let text = Rc::new(RefCell::new(String::new()));
     let t2 = text.clone();
     out::capture(Some(Box::new(move |_, s| t2.borrow_mut().push_str(s))));
-    let old = hooks::set(Hooks { no_sleep: true, model_name: Some("ASUS TEST LAPTOP".into()), ..Hooks::default() });
+    let old = hooks::set(Hooks { no_sleep: true, model_name: Some("ASUS TEST LAPTOP".into()), local_dirs: Some(vec![]), ..Hooks::default() });
     let sim = SimChip::shared(img);
     sim.lock().weak = weak.iter().map(|&(a, b)| (a, b, 0)).collect();
     let mut chip = Chip::new(sim.transport());

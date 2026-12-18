@@ -297,11 +297,7 @@ impl App {
             .unwrap_or_default()
             .iter()
             .map(|(slot, src)| {
-                let key = match *src {
-                    "repo" => "src_repo",
-                    "fixed" => "src_fixed",
-                    _ => "src_own",
-                };
+                let key = source_key(src);
                 format!("  • {}", fill(self.text(key), &[("slot", &slot.to_string()), ("model", &model)]))
             })
             .collect();
@@ -384,3 +380,13 @@ pub fn system_name() -> String {
     }
 }
 
+
+/// the text of the Write question for each kind of job fix plans
+pub fn source_key(kind: &str) -> &'static str {
+    match kind {
+        "repo" => "src_repo",
+        "local" => "src_local",
+        "fixed" => "src_fixed",
+        _ => "src_own",
+    }
+}

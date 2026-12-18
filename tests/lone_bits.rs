@@ -134,7 +134,7 @@ fn fix_offline(img: &[u8], model: &str) -> (Result<i32, Stop>, Vec<u8>, Facts, S
             t2.borrow_mut().push_str(s)
         }
     })));
-    let old = hooks::set(Hooks { no_sleep: true, model_name: Some(model.into()), ..Hooks::default() });
+    let old = hooks::set(Hooks { no_sleep: true, model_name: Some(model.into()), local_dirs: Some(vec![]), ..Hooks::default() });
     let sim = SimChip::shared(img);
     let mut chip = Chip::new(sim.transport());
     let offline = |_: &str| -> Result<Vec<u8>, String> { Err("no network".into()) };

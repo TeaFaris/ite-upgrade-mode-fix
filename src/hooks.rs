@@ -26,6 +26,8 @@ pub struct Hooks {
     pub euid: Option<u32>,
     pub input: Option<Input>,
     pub fetch: Option<Fetch>,
+    /// folders searched for official ASUS firmware (`*_REG.payload.bin`). None: the Windows driver store
+    pub local_dirs: Option<Vec<String>>,
 }
 
 thread_local! {
@@ -168,4 +170,17 @@ pub fn opener() -> Option<Opener> {
 
 pub fn home() -> Option<String> {
     with(|h| h.home.clone())
+}
+
+/// where Windows keeps the files of installed drivers, among them the ASUS Component Firmware Update
+/// package with the official keyboard firmware of the ProArt P16
+pub fn local_dirs() -> Vec<String> {
+    if let Some(d) = with(|h| h.local_dirs.clone()) {
+        return d;
+    }
+    if cfg!(windows) {
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        return vec![format!("{root}\\System32\\DriverStore\\FileRepository")];
+    }
+    Vec::new()
 }

@@ -287,3 +287,39 @@ pub fn lone_leaks(img: &[u8], slot: Slot) -> Option<Vec<(usize, u8, usize, usize
 
 /// more lone bytes than this is not a few leaks any more
 pub const MAX_LONE: usize = 4;
+
+/// the official ASUS firmware of the Component Firmware Update driver (`H7606WP_REG.payload.bin`):
+/// records of u32 address (LE), u8 length 0x20, 32 data bytes. gives app A followed by app B, each from
+/// its base to its end, as one block. None for anything that isn't exactly that
+pub fn cfu_payload(data: &[u8]) -> Option<Vec<u8>> {
+    const REC: usize = 4 + 1 + 0x20;
+    if data.is_empty() || !data.len().is_multiple_of(REC) {
+        return None;
+    }
+    let mut out: Vec<u8> = Vec::new();
+    for rec in data.chunks(REC) {
+        let addr = u32le(rec, 0);
+        if rec[4] != 0x20 || !addr.is_multiple_of(0x20) || addr + 0x20 > CHIP_SIZE {
+            return None;
+        }
+        if out.len() < addr + 0x20 {
+            out.resize(addr + 0x20, 0xFF);
+        }
+        out[addr..addr + 0x20].copy_from_slice(&rec[5..]);
+    }
+    Some(out)
+}
+
+/// the chip's own image with both copies taken from a payload: only if the payload has exactly the size
+/// of the two copies on this chip and both checksums come out right
+pub fn from_payload(chip: &[u8], d: &Descriptor, flat: &[u8]) -> Option<Vec<u8>> {
+    let size = |s: Slot| s.1 + 1 - s.2;
+    let (a, b) = (d.slots[0], d.slots[1]);
+    if flat.len() != size(a) + size(b) {
+        return None;
+    }
+    let mut img = chip.to_vec();
+    img[a.2..=a.1].copy_from_slice(&flat[..size(a)]);
+    img[b.2..=b.1].copy_from_slice(&flat[size(a)..]);
+    (slot_ok(&img, a).0 && slot_ok(&img, b).0).then_some(img)
+}

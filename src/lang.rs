@@ -2,7 +2,7 @@
 
 pub const LANGS: [&str; 5] = ["en", "ru", "es", "pt", "zh"];
 
-pub const KEYS: [&str; 44] = [
+pub const KEYS: [&str; 45] = [
     "title",
     "checking_h",
     "stuck_h",
@@ -21,6 +21,7 @@ pub const KEYS: [&str; 44] = [
     "src_repo",
     "src_own",
     "src_fixed",
+    "src_local",
     "writing_h",
     "writing_p",
     "done_h",
@@ -49,7 +50,7 @@ pub const KEYS: [&str; 44] = [
     "copied",
 ];
 
-static TEXT: [[&str; 44]; 5] = [
+static TEXT: [[&str; 45]; 5] = [
     [
         "itefix {version}",
         "Checking the keyboard controller…",
@@ -69,6 +70,7 @@ static TEXT: [[&str; 44]; 5] = [
         "Copy {slot}: verified firmware for {model} from the itefix repository",
         "Copy {slot}: the intact copy from this controller, written again",
         "Copy {slot}: the firmware from this controller with the damage repaired",
+        "Copy {slot}: official ASUS firmware for {model} found on this computer",
         "Writing firmware…",
         "Do not turn off the computer or close the lid.",
         "Firmware written successfully",
@@ -115,6 +117,7 @@ static TEXT: [[&str; 44]; 5] = [
         "Копия {slot}: проверенная прошивка для {model} из репозитория itefix",
         "Копия {slot}: исправная копия с этого контроллера, записанная повторно",
         "Копия {slot}: прошивка с этого контроллера, повреждение исправлено",
+        "Копия {slot}: официальная прошивка ASUS для {model}, найденная на этом компьютере",
         "Запись прошивки…",
         "Не выключайте компьютер и не закрывайте крышку.",
         "Прошивка успешно записана",
@@ -161,6 +164,7 @@ static TEXT: [[&str; 44]; 5] = [
         "Copia {slot}: firmware verificado para {model} del repositorio de itefix",
         "Copia {slot}: la copia intacta de este controlador, escrita de nuevo",
         "Copia {slot}: el firmware de este controlador con el daño reparado",
+        "Copia {slot}: firmware oficial de ASUS para {model} encontrado en este equipo",
         "Escribiendo el firmware…",
         "No apague el equipo ni cierre la tapa.",
         "El firmware se escribió correctamente",
@@ -207,6 +211,7 @@ static TEXT: [[&str; 44]; 5] = [
         "Cópia {slot}: firmware verificado para {model} do repositório do itefix",
         "Cópia {slot}: a cópia intacta deste controlador, gravada novamente",
         "Cópia {slot}: o firmware deste controlador com o dano reparado",
+        "Cópia {slot}: firmware oficial da ASUS para {model} encontrado neste computador",
         "Gravando o firmware…",
         "Não desligue o computador nem feche a tampa.",
         "Firmware gravado com sucesso",
@@ -253,6 +258,7 @@ static TEXT: [[&str; 44]; 5] = [
         "副本 {slot}：来自 itefix 仓库、经过验证的 {model} 固件",
         "副本 {slot}：此控制器上完好的副本，重新写入",
         "副本 {slot}：此控制器上的固件，损坏之处已修复",
+        "副本 {slot}：在此计算机上找到的 {model} 官方 ASUS 固件",
         "正在写入固件…",
         "请勿关闭计算机或合上屏幕。",
         "固件写入成功",

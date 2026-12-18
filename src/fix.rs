@@ -320,7 +320,7 @@ pub struct Facts {
     pub version: Option<String>,
     /// "layout" or "no-clean" before those refusals
     pub why: Option<&'static str>,
-    /// (copy, "repo" | "fixed" | "own")
+    /// (copy, "repo" | "local" | "fixed" | "own")
     pub jobs: Option<Vec<(char, &'static str)>>,
     /// the model of the file that gets written
     pub source_model: Option<String>,
@@ -415,6 +415,13 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
         say!("  your app {} is damaged. looking for a clean one for {} in the repo ...", ab(i), model.as_deref().unwrap_or("your model"));
         let (data, entry) = repo_dump_for(&img, model.as_deref(), get, i);
         let (Some(data), Some(entry)) = (data, entry) else {
+            // the official firmware may already be on this computer (ProArt P16: the ASUS driver keeps it)
+            if let Some((path, reference)) = local_official(&img, &d, model.as_deref()) {
+                say!("  found the official ASUS firmware for {} on this computer: {path}", model.as_deref().unwrap_or("?"));
+                jobs.push((i, Some(reference), "local"));
+                facts.source_model = model.clone();
+                continue;
+            }
             // no clean file, but a bit that reads differently can be the leak: if the lowest value of every
             // byte that flips makes the checksum exactly right, that is the firmware as it was
             let slot = d.slots[i];
@@ -479,8 +486,8 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
     for (i, r, kind) in &jobs {
         chip.writable = slot_sectors(d.slots[*i]).into_iter().collect();
         let reference: &[u8] = r.as_deref().unwrap_or(&img);
-        // only a file from the repo may differ from the chip by more than leaked bits
-        plans.push((*i, plan(chip, reference, &d, &ab(*i).to_string(), *kind == "repo")?));
+        // only an official or repo file may differ from the chip by more than leaked bits
+        plans.push((*i, plan(chip, reference, &d, &ab(*i).to_string(), matches!(*kind, "repo" | "local"))?));
     }
     let total: usize = plans.iter().map(|p| p.1.len()).sum();
     if !yes {
@@ -639,4 +646,51 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
         say!("if the keyboard works after that, it's fixed.");
     }
     Ok(rc)
+}
+
+/// the official firmware for this model that Windows keeps in the driver store, as a reference for this
+/// chip: (path, image). the file name must name the model, the firmware inside must be the same model
+/// and branch, and both copies must fit this chip's layout with right checksums
+pub fn local_official(img: &[u8], d: &Descriptor, model: Option<&str>) -> Option<(String, Vec<u8>)> {
+    let model = model?.to_uppercase();
+    let want = format!("{}_REG.PAYLOAD.BIN", model);
+    let mut found = Vec::new();
+    let mut walk: Vec<(std::path::PathBuf, u32)> = hooks::local_dirs().into_iter().map(|d| (d.into(), 0)).collect();
+    while let Some((dir, depth)) = walk.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth < 2 {
+                    walk.push((p, depth + 1));
+                }
+            } else if e.file_name().to_string_lossy().to_uppercase() == want {
+                found.push(p);
+            }
+        }
+    }
+    found.sort();
+    let branches = chip_branches(img);
+    for p in found {
+        let path = p.to_string_lossy().into_owned();
+        let Some(flat) = std::fs::read(&p).ok().and_then(|data| cfu_payload(&data)) else {
+            say!("  {path}: not a firmware file itefix can read, skipping");
+            continue;
+        };
+        let (m, _) = chip_firmware(&flat);
+        if m.as_deref().map(|x| x.to_uppercase()) != Some(model.clone()) {
+            say!("  {path}: the firmware inside is for {}, skipping", m.as_deref().unwrap_or("an unknown model"));
+            continue;
+        }
+        let theirs = chip_branches(&flat);
+        if !branches.is_empty() && branches.is_disjoint(&theirs) {
+            say!("  {path}: another firmware branch than your chip, skipping");
+            continue;
+        }
+        match from_payload(img, d, &flat) {
+            Some(r) => return Some((path, r)),
+            None => say!("  {path}: doesn't fit your chip's layout or its checksums don't add up, skipping"),
+        }
+    }
+    None
 }

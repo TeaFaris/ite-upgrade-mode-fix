@@ -1,6 +1,6 @@
 [package]
 name = "itefix"
-version = "1.0.0-beta.1"
+version = "1.0.0"
 edition = "2021"
 description = "Repairs the keyboard controller of ASUS ROG laptops stuck in ITE Upgrade Mode (048D:89DB)"
 license = "MIT"

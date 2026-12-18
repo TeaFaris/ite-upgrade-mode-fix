@@ -466,8 +466,12 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
         let good: Vec<usize> = order.iter().copied().filter(|&i| state[i] == "ok").collect();
         if good.is_empty() {
             facts.why = Some("no-clean");
-            return Err(die(format!("no clean dump for {} yet. nothing was written. open an issue on https://github.com/{REPO} with the text above, maybe someone can share one.",
-                                   model.as_deref().unwrap_or("this model")), 4));
+            let stop = die(format!("no clean dump for {} yet. nothing was written. open an issue on https://github.com/{REPO} with the text above, maybe someone can share one.",
+                                   model.as_deref().unwrap_or("this model")), 4);
+            if hooks::windows() {
+                asus_tool_hint(&img, &d);
+            }
+            return Err(stop);
         }
         let i = good[0];
         if !missing.is_empty() {
@@ -693,4 +697,24 @@ pub fn local_official(img: &[u8], d: &Descriptor, model: Option<&str>) -> Option
         }
     }
     None
+}
+
+/// ASUS's own "ROG Keyboard Firmware Update" has firmware for some models the repo doesn't (#2, #5). in
+/// update mode it can't ask the keyboard for its version and quits ("GetASUSDevice fail") unless the
+/// version is in the registry. the version the chip runs, from the copy it boots first
+fn asus_tool_hint(img: &[u8], d: &Descriptor) {
+    let first = d.slots[(d.select & 1) as usize];
+    let names = |lo: usize, hi: usize| -> Vec<String> {
+        strings_at(&img[lo..hi], b"FGA").into_iter().map(|(_, n)| n.trim().to_string()).filter(|n| n.matches('.').count() == 2).collect()
+    };
+    let mut found = names(first.2, first.1 + 1);
+    if found.is_empty() {
+        found = names(0, CHIP_SIZE);
+    }
+    let Some(version) = found.first() else { return };
+    say!("\none more thing to try: ASUS's own keyboard tool, \"ROG Keyboard Firmware Update\" from the support page of your model");
+    say!("(look in the Windows 10 drivers too, that's where the keyboard hotfix was in #5). with the keyboard stuck like this it quits");
+    say!("unless the firmware version is in the registry (#2). in PowerShell as administrator:");
+    say!("    reg add \"HKLM\\SOFTWARE\\ASUS\\Nkey_info\" /v \"FW version\" /t REG_SZ /d \"{version}\" /f /reg:64");
+    say!("then run the ASUS tool again.");
 }

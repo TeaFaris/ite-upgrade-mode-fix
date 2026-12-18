@@ -28,6 +28,8 @@ pub struct Hooks {
     pub fetch: Option<Fetch>,
     /// folders searched for official ASUS firmware (`*_REG.payload.bin`). None: the Windows driver store
     pub local_dirs: Option<Vec<String>>,
+    /// pretend to run on Windows or not (the hints that only make sense there)
+    pub windows: Option<bool>,
 }
 
 thread_local! {
@@ -170,6 +172,10 @@ pub fn opener() -> Option<Opener> {
 
 pub fn home() -> Option<String> {
     with(|h| h.home.clone())
+}
+
+pub fn windows() -> bool {
+    with(|h| h.windows).unwrap_or(cfg!(windows))
 }
 
 /// where Windows keeps the files of installed drivers, among them the ASUS Component Firmware Update

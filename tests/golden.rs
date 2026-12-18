@@ -114,6 +114,7 @@ fn run(s: &Json, tmp: &str) -> Vec<(String, Json)> {
         fetch: Some(Arc::new(move |u: &str| g2(u))),
         // 0.6.0 never looked for files on the computer: nothing there, also on the Windows runner
         local_dirs: Some(vec![]),
+        windows: Some(false),
     });
     let chip = || Chip::new(sim.as_ref().unwrap().transport());
     let yes = s.get("yes").and_then(|y| y.bool()).unwrap_or(false);

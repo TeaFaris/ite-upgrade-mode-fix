@@ -90,8 +90,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: test
-        run: cargo test --release --locked
+      - name: test (with itefix-tools, adding a dump and the README counts)
+        run: cargo test --release --locked --workspace
 
       - name: model pages and firmware list are up to date
         run: |

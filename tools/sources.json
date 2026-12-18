@@ -1,0 +1,9 @@
+[
+ {"path": "asus/GA503", "source": "ASUS ROG keyboard tool, shared in issue #2"},
+ {"path": "GA402XZ/", "source": "dump from a real laptop (#9, #12), one leaked bit in app B fixed, booted"},
+ {"path": "GU603VV/", "source": "dump from a real laptop (#11), one leaked bit in app B fixed, booted"},
+ {"path": "GU603ZM/", "source": "dump from a real laptop (#13), one leaked bit in app A fixed, booted"},
+ {"path": "GX650PZ/", "source": "dump from a real laptop (#14), one leaked bit in app A fixed, booted"},
+ {"path": "GA401QM/", "source": "dump from a real laptop (#16), one leaked bit in app A fixed, booted"},
+ {"path": "H7606WP/", "source": "dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted"}
+]

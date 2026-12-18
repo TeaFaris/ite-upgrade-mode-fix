@@ -77,6 +77,10 @@ impl Corpus {
         }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.v.is_empty()
+    }
+
     /// sort, ready for lookups
     pub fn finish(&mut self) {
         self.v.sort_unstable();

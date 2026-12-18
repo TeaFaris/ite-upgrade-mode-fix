@@ -333,8 +333,12 @@ impl App {
         format!("{}{}", if self.details_open { "▾ " } else { "▸ " }, self.text("details"))
     }
 
-    pub fn issue_url() -> String {
-        format!("https://github.com/{}/issues/new/choose", crate::REPO)
+    /// Report a problem: the backup packed as a zip next to it (GitHub takes no .bin), and a link to a new
+    /// issue with the title and the text filled in. (link, zip)
+    pub fn report(&self) -> (String, Option<String>) {
+        let backup = self.session_backup.clone().or_else(|| self.facts.backup.clone());
+        let zip = backup.and_then(|b| crate::zip::zip_file(&b).ok());
+        (report_url(&self.log, &self.facts, &crate::hooks::model_name(), zip.as_deref()), zip)
     }
 
     /// an event as if a worker sent it (tests)
@@ -389,4 +393,86 @@ pub fn source_key(kind: &str) -> &'static str {
         "fixed" => "src_fixed",
         _ => "src_own",
     }
+}
+
+/// %XX for everything but letters, digits and -_.~
+fn url_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// the user name out of the paths in a text that goes into a public issue: C:\Users\name\x is
+/// %USERPROFILE%\x, /home/name/x is ~/x
+fn hide_user(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    loop {
+        let win = rest.find(":\\Users\\").filter(|&i| i > 0 && rest.as_bytes()[i - 1].is_ascii_alphabetic());
+        let nix = rest.match_indices("/home/").map(|(i, _)| i).find(|&i| i == 0 || !rest.as_bytes()[i - 1].is_ascii_alphanumeric());
+        let (start, skip, home) = match (win, nix) {
+            (Some(w), n) if n.is_none_or(|n| w - 1 < n) => (w - 1, w + 8, "%USERPROFILE%"),
+            (_, Some(n)) => (n, n + 6, "~"),
+            _ => break,
+        };
+        let name_end = rest[skip..].find(['\\', '/', ' ', '\n', '"', '\'']).map_or(rest.len(), |e| skip + e);
+        out.push_str(&rest[..start]);
+        out.push_str(home);
+        rest = &rest[name_end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// a new issue on GitHub with the title and the text filled in: the laptop, what itefix printed (without
+/// the progress lines, cut in the middle when the link would get too long) and the zip to drag in
+pub fn report_url(log: &str, facts: &Facts, laptop: &str, zip: Option<&str>) -> String {
+    let model = facts.model.clone().unwrap_or_else(|| "model".into());
+    let title = match &facts.version {
+        Some(v) => format!("[{model}] keyboard stuck in 048D:89DB, firmware .{v}"),
+        None => format!("[{model}] keyboard stuck in 048D:89DB"),
+    };
+    let progress = |l: &str| {
+        let t = l.trim_start();
+        t.starts_with(|c: char| c.is_ascii_digit()) && t.contains("failed:")
+    };
+    let log = hide_user(log);
+    let lines: Vec<&str> = log.lines().filter(|l| !progress(l)).collect();
+    let zip_name = zip.map(|z| z.rsplit(['/', '\\']).next().unwrap_or(z).to_string());
+    let os = if crate::hooks::windows() { "Windows" } else { "Linux" };
+    let build = |lines: &[&str]| -> String {
+        let attach = match &zip_name {
+            Some(n) => format!("drag {n} from the folder that opened into this box"),
+            None => "(no backup was made)".to_string(),
+        };
+        let body = format!(
+            "**laptop model**: {laptop}\n\n**OS:** {os}\n\n**what itefix {} printed:**\n```\n{}\n```\n\n**the backup file**: {attach}\n\n**does the keyboard come back after ~10 minutes?** yes / no\n\n**what you tried and what happened:**\n",
+            crate::VERSION,
+            lines.join("\n")
+        );
+        format!(
+            "https://github.com/{}/issues/new?title={}&body={}",
+            crate::REPO,
+            url_encode(&title),
+            url_encode(&body)
+        )
+    };
+    let mut url = build(&lines);
+    // too long for a link: keep the start (the chip) and the end (the error), drop lines in between
+    let mut keep = lines.len();
+    while url.len() > 7000 && keep > 8 {
+        keep = keep * 3 / 4;
+        let tail = keep / 3;
+        let mut v: Vec<&str> = lines[..keep - tail].to_vec();
+        v.push("[...]");
+        v.extend_from_slice(&lines[lines.len() - tail..]);
+        url = build(&v);
+    }
+    url
 }

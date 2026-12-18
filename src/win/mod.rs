@@ -447,9 +447,15 @@ impl Ui {
     }
 }
 
-unsafe fn open_issue(h: HWND) {
-    let url = wide(&App::issue_url());
+/// the filled in issue in the browser, and the folder with the zip of the backup, the zip selected
+unsafe fn open_issue(h: HWND, report: (String, Option<String>)) {
+    let (url, zip) = report;
+    let url = wide(&url);
     ShellExecuteW(h, w!("open"), url.as_ptr(), null(), null(), SW_SHOWNORMAL);
+    if let Some(z) = zip {
+        let args = wide(&format!("/select,\"{z}\""));
+        ShellExecuteW(h, w!("open"), w!("explorer.exe"), args.as_ptr(), null(), SW_SHOWNORMAL);
+    }
 }
 
 /// the status dot, drawn 4x and scaled down so its edge is smooth
@@ -559,7 +565,11 @@ unsafe extern "system" fn main_proc(h: HWND, msg: u32, wparam: WPARAM, lparam: L
                 Some(Action::Close) => {
                     PostMessageW(h, WM_CLOSE, 0, 0);
                 }
-                Some(Action::Issue) => open_issue(h),
+                Some(Action::Issue) => {
+                    if let Some(report) = with_ui(|ui| ui.app.report()) {
+                        open_issue(h, report);
+                    }
+                }
                 _ => {}
             }
             return 0;

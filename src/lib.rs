@@ -21,6 +21,7 @@ pub mod out;
 pub mod selftest;
 pub mod sha256;
 pub mod sim;
+pub mod zip;
 #[cfg(windows)]
 pub mod win;
 

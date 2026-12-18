@@ -44,7 +44,7 @@ what it can also say:
 
 - **"The keyboard controller is working normally"**: the chip is alive, so it's not this problem. maybe the keys or the cable inside
 - **"Keyboard controller not found"**: it didn't find the keyboard chip at all, neither working nor stuck. if Device Manager shows "ITE Upgrade Mode" anyway, [open an issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose)
-- **"No changes were made"**: there is no clean firmware for your laptop in the project yet. [open an issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose) and attach the backup file as a zip. often I can find the leaked bit by hand
+- **"No changes were made"**: there is no clean firmware for your laptop in the project yet, and the damage is not one itefix can repair on its own. [open an issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose) and attach the backup file as a zip. often I can find the leaked bit by hand
 - anything else: click **Copy details**, then **Report a problem** and paste it there
 
 **the exe doesn't start?** do it with PowerShell instead. right click the Start button, Terminal, paste this, Enter:

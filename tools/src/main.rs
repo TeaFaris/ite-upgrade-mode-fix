@@ -193,7 +193,7 @@ fn facts(files: &[&Json], extra: Option<&Json>) -> Vec<String> {
         }
     } else {
         out.push(format!(
-            "**no clean firmware for this model in the project yet.** itefix still reads the chip first. if only one of the two copies on it leaked and the other is fine, it writes the good one back fresh, sometimes that's enough. if it says \"no clean dump\", nothing was written: open an issue with your backup file. the leaked bit can often be found by hand (like in [#11]({REPO}/issues/11), [#13]({REPO}/issues/13), [#14]({REPO}/issues/14))."
+            "**no clean firmware for this model in the project yet.** itefix still reads the chip first. if only one of the two copies on it leaked and the other is fine, it writes the good one back fresh, sometimes that's enough. a bit that leaked into empty space, where the firmware has only zeros, it clears by itself. if it says \"no clean dump\", nothing was written: open an issue with your backup file. the leaked bit can often be found by hand (like in [#11]({REPO}/issues/11), [#13]({REPO}/issues/13), [#14]({REPO}/issues/14))."
         ));
     }
     if let Some(x) = extra {

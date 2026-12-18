@@ -493,6 +493,25 @@ fn checks() -> R<&'static str> {
     ensure!(matches!(w.on_close(), Close::Close));
     ensure!(wait(&mut w, |w| !w.fixing()) && untouched(&sim_y));
 
+    // a leaked bit in empty space and nothing in the repo: the Write question says the controller's own
+    // firmware gets repaired, after Write the chip is exactly the clean one
+    let mut gap = broken.clone();
+    gap[0x10000..0x18000].fill(0);
+    checksum(&mut gap, 0x2000, 0x1D7FF);
+    let mut gap_bad = gap.clone();
+    gap_bad[0x14000] = 0x08;
+    let sim_g = SimChip::shared(&gap_bad);
+    let (s, g, st) = (sim_g.clone(), none.clone(), stuck.clone());
+    let mut w = App::new(Box::new(move || Flow::new(Some(st.clone()), Some(chip(&s)), g.clone(), false)), 1);
+    w.start();
+    ensure!(wait(&mut w, |w| w.state == "stuck"));
+    w.fix();
+    ensure!(wait(&mut w, |w| w.dialog.is_some()));
+    let (_, text) = w.dialog_text().unwrap();
+    ensure!(text.contains(&lang::fill(t(1, "src_fixed"), &[("slot", "A")])) && !text.contains(t(1, "src_own").split(':').nth(1).unwrap_or("?")));
+    w.answer(true);
+    ensure!(wait(&mut w, |w| w.state == "done") && mem(&sim_g, 0, CHIP_SIZE) == gap);
+
     let made = Arc::new(Mutex::new(0)); // a double click on Fix starts one fix, not two
     let (m2, g, st, br) = (made.clone(), get.clone(), stuck.clone(), broken.clone());
     let mut w = App::new(

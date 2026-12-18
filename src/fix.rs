@@ -320,7 +320,7 @@ pub struct Facts {
     pub version: Option<String>,
     /// "layout" or "no-clean" before those refusals
     pub why: Option<&'static str>,
-    /// (copy, "repo" | "own")
+    /// (copy, "repo" | "fixed" | "own")
     pub jobs: Option<Vec<(char, &'static str)>>,
     /// the model of the file that gets written
     pub source_model: Option<String>,
@@ -384,7 +384,8 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
     let first = (d.select & 1) as usize;
     let order = [first, 1 - first];
     let state = [slot_state(&img, d.slots[0]), slot_state(&img, d.slots[1])];
-    let mut jobs: Vec<(usize, Option<Vec<u8>>)> = Vec::new();
+    // (copy, what gets written, "repo" | "fixed" | "own")
+    let mut jobs: Vec<(usize, Option<Vec<u8>>, &'static str)> = Vec::new();
     let mut missing = Vec::new();
     for &i in &order {
         if state[i] != "bad" {
@@ -393,6 +394,19 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
         say!("  your app {} is damaged. looking for a clean one for {} in the repo ...", ab(i), model.as_deref().unwrap_or("your model"));
         let (data, entry) = repo_dump_for(&img, model.as_deref(), get, i);
         let (Some(data), Some(entry)) = (data, entry) else {
+            // no clean file, but a leak in empty space can be undone on the chip's own firmware
+            if let Some(found) = lone_leaks(&img, d.slots[i]) {
+                say!("  app {} can be repaired without a clean file: the damage is in empty space, where the firmware has only zeros", ab(i));
+                let mut fixed = img.clone();
+                for (at, byte, before, after) in &found {
+                    say!("    {at:#x}: {byte:02x}, alone between {before} and {after} zero bytes");
+                    fixed[*at] = 0;
+                }
+                say!("  clearing {} makes the checksum exactly right. your own app {} gets written back with {} cleared.",
+                     if found.len() == 1 { "it" } else { "them" }, ab(i), if found.len() == 1 { "that bit" } else { "those bits" });
+                jobs.push((i, Some(fixed), "fixed"));
+                continue;
+            }
             missing.push(i);
             continue;
         };
@@ -404,7 +418,7 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
             say!("  your chip has firmware .{}, this file is .{}. app {} will be written over.",
                  version.as_deref().unwrap_or("None"), entry.s("version"), ab(i));
         }
-        jobs.push((i, Some(reference)));
+        jobs.push((i, Some(reference), "repo"));
         facts.source_model = Some(entry.s("model").to_string());
     }
     if jobs.is_empty() {
@@ -421,17 +435,18 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
         } else {
             say!("  your own firmware (app {}) is still readable and its checksum is fine. writing it back fresh, that's exactly what fixed the first laptop.", ab(i));
         }
-        jobs = vec![(i, None)];
+        jobs = vec![(i, None, "own")];
     } else if !missing.is_empty() {
         say!("  app {} stays as it is, nothing clean for it in the repo.", join(missing.iter().map(|&k| ab(k)), ", "));
     }
 
-    facts.jobs = Some(jobs.iter().map(|(i, r)| (ab(*i), if r.is_none() { "own" } else { "repo" })).collect());
+    facts.jobs = Some(jobs.iter().map(|(i, _, kind)| (ab(*i), *kind)).collect());
     let mut plans = Vec::new();
-    for (i, r) in &jobs {
+    for (i, r, kind) in &jobs {
         chip.writable = slot_sectors(d.slots[*i]).into_iter().collect();
         let reference: &[u8] = r.as_deref().unwrap_or(&img);
-        plans.push((*i, plan(chip, reference, &d, &ab(*i).to_string(), r.is_some())?));
+        // only a file from the repo may differ from the chip by more than leaked bits
+        plans.push((*i, plan(chip, reference, &d, &ab(*i).to_string(), *kind == "repo")?));
     }
     let total: usize = plans.iter().map(|p| p.1.len()).sum();
     if !yes {
@@ -466,7 +481,7 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
         say!("\nDONE. now either wait up to 10 minutes, or shut the laptop down completely and turn it on again.");
         say!("if the keyboard works after that, it's fixed.");
         if let Some(m) = &model {
-            if jobs.iter().all(|(_, r)| r.is_none()) {
+            if jobs.iter().all(|j| j.2 != "repo") {
                 say!("if your model ({m}) is not in https://github.com/{REPO}/tree/main/firmware yet, please share your backup file there (open an issue, 'share a dump'). it helps the next person.");
             }
         }

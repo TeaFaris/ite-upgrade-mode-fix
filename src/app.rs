@@ -297,7 +297,11 @@ impl App {
             .unwrap_or_default()
             .iter()
             .map(|(slot, src)| {
-                let key = if *src == "repo" { "src_repo" } else { "src_own" };
+                let key = match *src {
+                    "repo" => "src_repo",
+                    "fixed" => "src_fixed",
+                    _ => "src_own",
+                };
                 format!("  • {}", fill(self.text(key), &[("slot", &slot.to_string()), ("model", &model)]))
             })
             .collect();

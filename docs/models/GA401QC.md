@@ -11,7 +11,7 @@ the built-in keyboard of your GA401QC is dead everywhere, even in BIOS, the touc
 
 ## what I know about the GA401QC
 
-**no clean firmware for this model in the project yet.** itefix still reads the chip first. if only one of the two copies on it leaked and the other is fine, it writes the good one back fresh, sometimes that's enough. if it says "no clean dump", nothing was written: open an issue with your backup file. the leaked bit can often be found by hand (like in [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), [#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), [#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)).
+**no clean firmware for this model in the project yet.** itefix still reads the chip first. if only one of the two copies on it leaked and the other is fine, it writes the good one back fresh, sometimes that's enough. a bit that leaked into empty space, where the firmware has only zeros, it clears by itself. if it says "no clean dump", nothing was written: open an issue with your backup file. the leaked bit can often be found by hand (like in [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), [#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), [#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)).
 
 **fixed before:** app A written from the official GA503QC .009, same bootloader ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)).
 

@@ -250,3 +250,40 @@ pub fn isp_blank(img: &[u8]) -> bool {
 pub fn short_sha(img: &[u8]) -> String {
     sha256_hex(img)[..16].to_string()
 }
+
+/// zeros a byte needs on each side to count as alone in empty space. a real byte of a clean copy has at
+/// most 39 on its shorter side (a GA503 key table), the leaks people had at least 10887. a real byte that
+/// passed for a leak would get cleared while the actual leak stays, so the margin is wide
+pub const LONE_RUN: usize = 1024;
+
+/// leaked bits in empty space, the one kind of damage that can be undone without a clean dump: lone
+/// non-zero bytes in long runs of zeros, one bit each, adding up exactly to what the checksum is off by.
+/// a clean copy has no such bytes (checked on every file in firmware/), zeros only ever leak into ones,
+/// so clearing them gives back the original. (offset, byte, zeros before, zeros after), or None when the
+/// copy is fine or the picture is anything less clear than that
+pub fn lone_leaks(img: &[u8], slot: Slot) -> Option<Vec<(usize, u8, usize, usize)>> {
+    let (start, end, _) = slot;
+    let (ok, stored, calc) = slot_ok(img, slot);
+    if ok || slot_state(img, slot) == "blank" {
+        return None;
+    }
+    let extra = stored.wrapping_sub(calc);
+    let nonzero: Vec<usize> = (start..=end).filter(|&i| img[i] != 0).collect();
+    let mut found = Vec::new();
+    for (k, &at) in nonzero.iter().enumerate() {
+        let before = at - if k == 0 { start } else { nonzero[k - 1] + 1 };
+        let after = if k + 1 < nonzero.len() { nonzero[k + 1] } else { end + 1 } - at - 1;
+        if before >= LONE_RUN && after >= LONE_RUN {
+            found.push((at, img[at], before, after));
+        }
+    }
+    let one_bit_each = found.iter().all(|f| f.1.count_ones() == 1);
+    let sum = found.iter().map(|f| f.1 as u16).fold(0u16, u16::wrapping_add);
+    if found.is_empty() || found.len() > MAX_LONE || !one_bit_each || sum != extra {
+        return None;
+    }
+    Some(found)
+}
+
+/// more lone bytes than this is not a few leaks any more
+pub const MAX_LONE: usize = 4;

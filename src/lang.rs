@@ -2,7 +2,7 @@
 
 pub const LANGS: [&str; 5] = ["en", "ru", "es", "pt", "zh"];
 
-pub const KEYS: [&str; 43] = [
+pub const KEYS: [&str; 44] = [
     "title",
     "checking_h",
     "stuck_h",
@@ -20,6 +20,7 @@ pub const KEYS: [&str; 43] = [
     "confirm_warn",
     "src_repo",
     "src_own",
+    "src_fixed",
     "writing_h",
     "writing_p",
     "done_h",
@@ -48,7 +49,7 @@ pub const KEYS: [&str; 43] = [
     "copied",
 ];
 
-static TEXT: [[&str; 43]; 5] = [
+static TEXT: [[&str; 44]; 5] = [
     [
         "itefix {version}",
         "Checking the keyboard controller…",
@@ -67,6 +68,7 @@ static TEXT: [[&str; 43]; 5] = [
         "This takes less than a minute. Keep the charger connected, do not close the lid and do not turn off the computer until it is finished.",
         "Copy {slot}: verified firmware for {model} from the itefix repository",
         "Copy {slot}: the intact copy from this controller, written again",
+        "Copy {slot}: the firmware from this controller with the damage repaired",
         "Writing firmware…",
         "Do not turn off the computer or close the lid.",
         "Firmware written successfully",
@@ -112,6 +114,7 @@ static TEXT: [[&str; 43]; 5] = [
         "Это займёт меньше минуты. Не отключайте зарядное устройство, не закрывайте крышку и не выключайте компьютер до завершения.",
         "Копия {slot}: проверенная прошивка для {model} из репозитория itefix",
         "Копия {slot}: исправная копия с этого контроллера, записанная повторно",
+        "Копия {slot}: прошивка с этого контроллера, повреждение исправлено",
         "Запись прошивки…",
         "Не выключайте компьютер и не закрывайте крышку.",
         "Прошивка успешно записана",
@@ -157,6 +160,7 @@ static TEXT: [[&str; 43]; 5] = [
         "Tardará menos de un minuto. Mantenga el cargador conectado, no cierre la tapa y no apague el equipo hasta que termine.",
         "Copia {slot}: firmware verificado para {model} del repositorio de itefix",
         "Copia {slot}: la copia intacta de este controlador, escrita de nuevo",
+        "Copia {slot}: el firmware de este controlador con el daño reparado",
         "Escribiendo el firmware…",
         "No apague el equipo ni cierre la tapa.",
         "El firmware se escribió correctamente",
@@ -202,6 +206,7 @@ static TEXT: [[&str; 43]; 5] = [
         "Isso leva menos de um minuto. Mantenha o carregador conectado, não feche a tampa e não desligue o computador até terminar.",
         "Cópia {slot}: firmware verificado para {model} do repositório do itefix",
         "Cópia {slot}: a cópia intacta deste controlador, gravada novamente",
+        "Cópia {slot}: o firmware deste controlador com o dano reparado",
         "Gravando o firmware…",
         "Não desligue o computador nem feche a tampa.",
         "Firmware gravado com sucesso",
@@ -247,6 +252,7 @@ static TEXT: [[&str; 43]; 5] = [
         "此过程不到一分钟。完成之前，请保持充电器连接，不要合上屏幕，也不要关闭计算机。",
         "副本 {slot}：来自 itefix 仓库、经过验证的 {model} 固件",
         "副本 {slot}：此控制器上完好的副本，重新写入",
+        "副本 {slot}：此控制器上的固件，损坏之处已修复",
         "正在写入固件…",
         "请勿关闭计算机或合上屏幕。",
         "固件写入成功",

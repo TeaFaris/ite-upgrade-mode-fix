@@ -133,7 +133,7 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 
 ## firmware in this repo
 
-[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models, plus dumps from real laptops: my GU605 .415, GA402XZ .019 and GU603VV .419 (app B), GU603ZM .404, Duo 16 GX650PZ .304, G14 GA401QM .005, ProArt P16 H7606WP .005, 106 files, `itefix fix` picks from them automatically. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
+[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models, plus dumps from real laptops: my GU605 .415, GA402XZ .019 and GU603VV .419 (app B), GU603ZM .404, Duo 16 GX650PZ .304, G14 GA401QM .005, ProArt P16 H7606WP .005, 106 files, `itefix fix` picks from them automatically. no file for your model? if the leaked bit landed in empty space, where the firmware has only zeros (about a third of all leaks), `fix` clears it on your own firmware, no file needed. a bit in the code itself it can't guess. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
 
 ## laptops with the same 048D:89DB symptom
 

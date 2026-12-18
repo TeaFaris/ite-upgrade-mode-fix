@@ -76,7 +76,7 @@ keyboard works? fixed. one more thing: don't delete `itefix-backup-...bin`, put 
 
 ## if it didn't work
 
-- **`no clean dump for ... yet`**: there is no clean firmware for your model yet. nothing was written, nothing broke. open an [issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose) and paste all the text from the window
+- **`no clean dump for ... yet`**: there is no clean firmware for your model yet, and the leaked bit is not one itefix can clear on its own (a bit that leaked into empty space it clears by itself). nothing was written, nothing broke. open an [issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose) and paste all the text from the window
 - **`layout itefix doesn't know`**: you have a different controller, the program doesn't know it and leaves it alone on purpose. paste the text into an issue too
 - **any other error, or the keyboard still doesn't work**: paste all the text from the window into an issue
 

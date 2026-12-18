@@ -488,3 +488,121 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
     }
     Ok(rc)
 }
+
+/// "0x16900" or "0x16900:20" (address : bits to clear, both hex)
+fn parse_spot(s: &str) -> Option<(usize, Option<u8>)> {
+    let hex = |x: &str| {
+        let x = x.trim();
+        let x = x.strip_prefix("0x").or_else(|| x.strip_prefix("0X")).unwrap_or(x);
+        if x.is_empty() {
+            None
+        } else {
+            usize::from_str_radix(x, 16).ok()
+        }
+    };
+    match s.split_once(':') {
+        Some((a, b)) => Some((hex(a)?, Some(u8::try_from(hex(b)?).ok()?))),
+        None => Some((hex(s)?, None)),
+    }
+}
+
+/// `itefix clear`: clear leaked bits at the given addresses on the chip's own firmware. each copy that gets
+/// touched must have a right checksum afterwards, then it goes through the same compare, YES and write as
+/// refresh. which address is the leak is not something the checksum can prove: that comes from the issue
+pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
+    if cfg!(target_os = "linux") && hooks::euid() != 0 {
+        return Err(die(format!("run it with sudo:  sudo itefix clear {}", spots.join(" ")), 1));
+    }
+    let mut want = Vec::new();
+    for s in spots {
+        match parse_spot(s) {
+            Some(x) => want.push(x),
+            None => return Err(die(format!("can't read '{s}' as an address. write it like 0x16900, or 0x16900:20 to say which bits"), 2)),
+        }
+    }
+    let mut chip = Chip::open()?;
+    say!("== reading your keyboard chip (nothing is written yet)");
+    let img = chip.read_range(0, CHIP_SIZE)?;
+    let Some(d) = describe(&img, "your chip") else {
+        return Err(die("this keyboard chip has a layout itefix doesn't know. nothing was written.", 4));
+    };
+    let slot_of = |a: usize| d.slots.iter().position(|s| s.0 <= a && a <= s.1);
+    for &(a, _) in &want {
+        if slot_of(a).is_none() {
+            let what = if a < 0x2000 {
+                "the bootloader"
+            } else if (ISP_BLOCK.0..ISP_BLOCK.1).contains(&a) {
+                "the ISP block"
+            } else if a >= CHIP_SIZE {
+                "nowhere, the chip ends at 0x3ffff"
+            } else {
+                "neither app A nor app B"
+            };
+            return Err(die(format!("{a:#x} is in {what}. itefix only clears bits inside app A or B. nothing was written."), 4));
+        }
+    }
+    // the bits, where not given: only when the copy has this one address and its checksum is off by one bit.
+    // with more bits off, the person may have found only one of them, and a byte that also has the others
+    // set for real would come out with a checksum that adds up and the wrong value
+    let mut spots: Vec<(usize, u8)> = Vec::new();
+    for &(a, bits) in &want {
+        let bits = match bits {
+            Some(b) => b,
+            None => {
+                let i = slot_of(a).unwrap();
+                let (_, stored, calc) = slot_ok(&img, d.slots[i]);
+                let extra = stored.wrapping_sub(calc);
+                if extra == 0 {
+                    return Err(die(format!("app {}'s checksum is already right, there's no leaked bit in it to clear. nothing was written.", ab(i)), 2));
+                }
+                let alone = want.iter().filter(|w| slot_of(w.0) == Some(i)).count() == 1;
+                if !(alone && extra.count_ones() == 1 && extra < 0x100 && img[a] & extra as u8 != 0) {
+                    let example: Vec<String> = want
+                        .iter()
+                        .map(|w| match w.1 {
+                            Some(b) => format!("{:#x}:{b:02x}", w.0),
+                            None => format!("{:#x}:??", w.0),
+                        })
+                        .collect();
+                    return Err(die(format!("app {} sums {extra:#x} more than it should, that doesn't say which bits to clear at {a:#x}. write them after a colon, in hex:  itefix clear {}", ab(i), example.join(" ")), 2));
+                }
+                extra as u8
+            }
+        };
+        if bits == 0 {
+            return Err(die(format!("{a:#x}:00 has nothing to clear. nothing was written."), 2));
+        }
+        if img[a] & bits != bits {
+            return Err(die(format!("at {a:#x} your chip has {:02x}, bits {bits:02x} are not set there. nothing was written.", img[a]), 4));
+        }
+        spots.push((a, bits));
+    }
+    say!("== clearing");
+    let mut fixed = img.clone();
+    let mut touched = BTreeSet::new();
+    for &(a, bits) in &spots {
+        fixed[a] &= !bits;
+        let i = slot_of(a).unwrap();
+        touched.insert(i);
+        say!("  {a:#x}: {:02x} -> {:02x} (app {})", img[a], fixed[a], ab(i));
+    }
+    for &i in &touched {
+        let (ok, stored, calc) = slot_ok(&fixed, d.slots[i]);
+        if !ok {
+            return Err(die(format!("after that, app {}'s checksum still doesn't add up (stored {stored:#06x}, calc {calc:#06x}). so that's not the leak, or not all of it. nothing was written.", ab(i)), 4));
+        }
+        say!("  app {}: checksum OK after clearing", ab(i));
+    }
+    let p = save_backup(&img)?;
+    say!("  backup saved: {p}  (keep it, it's a copy of your chip)");
+    let slots: String = touched.iter().map(|&i| ab(i)).collect();
+    chip.writable = touched.iter().flat_map(|&i| slot_sectors(d.slots[i])).collect();
+    let sectors = plan(&mut chip, &fixed, &d, &slots, false)?;
+    confirm(yes, &format!("\nabout to rewrite app {} with those bits cleared ({} sectors). Laptop on AC power, don't close the lid.", join(slots.chars(), " and "), sectors.len()))?;
+    let rc = write(&mut chip, &fixed, &sectors, None)?;
+    if rc == 0 {
+        say!("\nDONE. now either wait up to 10 minutes, or shut the laptop down completely and turn it on again.");
+        say!("if the keyboard works after that, it's fixed.");
+    }
+    Ok(rc)
+}

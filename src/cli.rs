@@ -1,7 +1,7 @@
 //! the commands
 
 use crate::chip::Chip;
-use crate::fix::{confirm, plan, ref_and_layout, run_fix, write, Facts, Get};
+use crate::fix::{cmd_clear, confirm, plan, ref_and_layout, run_fix, write, Facts, Get};
 use crate::hid::{controller_state, find_devices, isp_path, Dev};
 use crate::hooks;
 use crate::image::*;
@@ -226,12 +226,12 @@ fn double_click_inner(devices: Option<Vec<Dev>>, chip: Option<Chip>, get: Get, i
 
 // ----------------------------------------------------------------------------- arguments
 
-pub const COMMANDS: [&str; 11] = ["status", "fix", "dump", "info", "check", "refresh", "flash", "auto", "install-auto", "selftest", "gui"];
+pub const COMMANDS: [&str; 12] = ["status", "fix", "dump", "info", "check", "refresh", "clear", "flash", "auto", "install-auto", "selftest", "gui"];
 
 // the help texts argparse printed in 0.6.0 (80 columns)
-const USAGE: &str = "usage: itefix [-h] [--version]\n              {status,fix,dump,info,check,refresh,flash,auto,install-auto,selftest,gui} ...\n";
+const USAGE: &str = "usage: itefix [-h] [--version]\n              {status,fix,dump,info,check,refresh,clear,flash,auto,install-auto,selftest,gui} ...\n";
 
-const HELP: &str = "usage: itefix [-h] [--version]\n              {status,fix,dump,info,check,refresh,flash,auto,install-auto,selftest,gui} ...\n\nASUS ROG keyboard stuck in ITE Upgrade Mode (048D:89DB): dump, check, repair.\n\npositional arguments:\n  {status,fix,dump,info,check,refresh,flash,auto,install-auto,selftest,gui}\n    status              what the keyboard controller shows up as right now\n    fix                 the easy way: backup, pick the right firmware, repair\n                        (asks before writing)\n    dump                read the whole 256 KiB flash (read only, safe)\n    info                show what is inside a dump or an ASUS FGA image\n                        (offline)\n    check               compare the chip with a reference dump (read only)\n    refresh             rewrite app sectors from your own good dump (fixes\n                        leaked bits)\n    flash               write app sectors from an official ASUS image of the\n                        SAME model\n    auto                non interactive refresh, for udev/systemd\n    install-auto        Linux: repair automatically whenever 048D:89DB shows\n                        up\n    selftest            test the write logic on a simulated chip (no hardware)\n    gui                 the window, same as double clicking itefix.exe\n\noptions:\n  -h, --help            show this help message and exit\n  --version             show program's version number and exit\n";
+const HELP: &str = "usage: itefix [-h] [--version]\n              {status,fix,dump,info,check,refresh,clear,flash,auto,install-auto,selftest,gui} ...\n\nASUS ROG keyboard stuck in ITE Upgrade Mode (048D:89DB): dump, check, repair.\n\npositional arguments:\n  {status,fix,dump,info,check,refresh,clear,flash,auto,install-auto,selftest,gui}\n    status              what the keyboard controller shows up as right now\n    fix                 the easy way: backup, pick the right firmware, repair\n                        (asks before writing)\n    dump                read the whole 256 KiB flash (read only, safe)\n    info                show what is inside a dump or an ASUS FGA image\n                        (offline)\n    check               compare the chip with a reference dump (read only)\n    refresh             rewrite app sectors from your own good dump (fixes\n                        leaked bits)\n    clear               clear leaked bits at the given addresses on the chip\n                        (asks before writing)\n    flash               write app sectors from an official ASUS image of the\n                        SAME model\n    auto                non interactive refresh, for udev/systemd\n    install-auto        Linux: repair automatically whenever 048D:89DB shows\n                        up\n    selftest            test the write logic on a simulated chip (no hardware)\n    gui                 the window, same as double clicking itefix.exe\n\noptions:\n  -h, --help            show this help message and exit\n  --version             show program's version number and exit\n";
 
 fn cmd_help(cmd: &str) -> &'static str {
     match cmd {
@@ -241,6 +241,7 @@ fn cmd_help(cmd: &str) -> &'static str {
         "info" => "usage: itefix info [-h] file\n\npositional arguments:\n  file\n\noptions:\n  -h, --help  show this help message and exit\n",
         "check" => "usage: itefix check [-h] --ref REF\n\noptions:\n  -h, --help  show this help message and exit\n  --ref REF\n",
         "refresh" => "usage: itefix refresh [-h] --ref REF [--slots {A,B,AB,a,b,ab}] [-y]\n\noptions:\n  -h, --help            show this help message and exit\n  --ref REF\n  --slots {A,B,AB,a,b,ab}\n  -y, --yes\n",
+        "clear" => "usage: itefix clear [-h] [-y] spot [spot ...]\n\npositional arguments:\n  spot        where a bit leaked: 0x16900, or 0x16900:20 with the bits to clear\n\noptions:\n  -h, --help  show this help message and exit\n  -y, --yes\n",
         "flash" => "usage: itefix flash [-h] [--slots {A,B,AB,a,b,ab}] [-y] image\n\npositional arguments:\n  image\n\noptions:\n  -h, --help            show this help message and exit\n  --slots {A,B,AB,a,b,ab}\n  -y, --yes\n",
         "auto" => "usage: itefix auto [-h] --ref REF\n\noptions:\n  -h, --help  show this help message and exit\n  --ref REF\n",
         "install-auto" => "usage: itefix install-auto [-h] --ref REF\n\noptions:\n  -h, --help  show this help message and exit\n  --ref REF\n",
@@ -276,7 +277,7 @@ struct Args {
 fn parse(cmd: &str, rest: &[String]) -> R<Args> {
     let mut a = Args { passes: 2, slots: "A".into(), ..Default::default() };
     let takes = |o: &str| -> bool {
-        matches!((cmd, o), ("fix" | "refresh" | "flash", "-y" | "--yes"))
+        matches!((cmd, o), ("fix" | "refresh" | "clear" | "flash", "-y" | "--yes"))
     };
     let mut i = 0;
     while i < rest.len() {
@@ -322,12 +323,16 @@ fn parse(cmd: &str, rest: &[String]) -> R<Args> {
         }
         i += 1;
     }
-    let want_pos = usize::from(matches!(cmd, "info" | "flash"));
+    let want_pos = usize::from(matches!(cmd, "info" | "flash" | "clear"));
     if a.pos.len() < want_pos {
-        let name = if cmd == "info" { "file" } else { "image" };
+        let name = match cmd {
+            "info" => "file",
+            "clear" => "spot",
+            _ => "image",
+        };
         return Err(arg_error(Some(cmd), &format!("the following arguments are required: {name}")));
     }
-    if a.pos.len() > want_pos {
+    if a.pos.len() > want_pos && cmd != "clear" {
         return Err(arg_error(None, &format!("unrecognized arguments: {}", a.pos[want_pos..].join(" "))));
     }
     if matches!(cmd, "check" | "refresh" | "auto" | "install-auto") && a.reference.is_none() {
@@ -366,6 +371,7 @@ pub fn run(args: &[String]) -> R<i32> {
         "info" => cmd_info(&a.pos[0]),
         "check" => cmd_check(r),
         "refresh" => cmd_refresh(r, &a.slots, a.yes),
+        "clear" => cmd_clear(&a.pos, a.yes),
         "flash" => cmd_flash(&a.pos[0], &a.slots, a.yes),
         "auto" => cmd_auto(r),
         "install-auto" => cmd_install_auto(r),

@@ -11,6 +11,7 @@ for people who aren't into computers. step by step, about 15 minutes. if somethi
 3. Windows will probably show a blue window "Windows protected your PC". click **More info**, then **Run anyway**. the program isn't signed, a certificate costs money every year
 4. a window opens and checks the keyboard chip. if it says the chip is stuck in update mode, click **Repair keyboard**. it saves a backup, finds the right firmware and asks before writing: click **Write**. under a minute. don't close the lid, don't turn it off
 5. when it says **Firmware written successfully**: hold **Shift** and click **Shut down**, wait 30 seconds, turn the laptop on
+6. if it says **No changes were made** instead: click **Report a problem**. the issue opens with everything filled in, and next to it a folder with your backup, already zipped. drag the zip into the issue and send it, I'll have a look
 
 pictures of every step are on the [website](https://teafaris.github.io/ite-upgrade-mode-fix/).
 
@@ -76,7 +77,7 @@ keyboard works? fixed. one more thing: don't delete `itefix-backup-...bin`, put 
 
 ## if it didn't work
 
-- **`no clean dump for ... yet`**: there is no clean firmware for your model yet, and the leaked bit is not one itefix can clear on its own (a bit that leaked into empty space it clears by itself). nothing was written, nothing broke. open an [issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose) and paste all the text from the window
+- **`no clean dump for ... yet`**: there is no clean firmware for your model yet, and the leaked bit is not one itefix can clear on its own (a bit that leaked into empty space it clears by itself). nothing was written, nothing broke. open an [issue](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/new/choose), paste all the text from the window and attach the backup file (`itefix-backup-...bin`) as a zip. on Windows there's also a `reg add` command under the error: it's for ASUS's own keyboard tool, worth a try (it got a GA503QR back in [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2))
 - **`layout itefix doesn't know`**: you have a different controller, the program doesn't know it and leaves it alone on purpose. paste the text into an issue too
 - **any other error, or the keyboard still doesn't work**: paste all the text from the window into an issue
 

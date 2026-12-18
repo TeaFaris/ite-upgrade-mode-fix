@@ -42,7 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/TeaFaris/ite-upgrade-mode-fix/main/
 sudo itefix status
 ```
 
-Windows: download [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) and open it. it's a window that does `status` and `fix` with one button and asks before writing. it isn't signed, so Windows says "Windows protected your PC": More info, Run anyway. it's built from the code in this repo by GitHub itself ([the workflow](.github/workflows/release.yml)), the sha256 is next to it on the releases page. `itefix-cli.exe` on the [releases page](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) is the same program with the commands below, for the terminal.
+Windows: download [itefix.exe](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest/download/itefix.exe) and open it. it's a window that does `status` and `fix` with one button and asks before writing. if it can't fix it, **Report a problem** opens an issue with everything filled in and the backup already zipped. it isn't signed, so Windows says "Windows protected your PC": More info, Run anyway. it's built from the code in this repo by GitHub itself ([the workflow](.github/workflows/release.yml)), the sha256 is next to it on the releases page. `itefix-cli.exe` on the [releases page](https://github.com/TeaFaris/ite-upgrade-mode-fix/releases/latest) is the same program with the commands below, for the terminal.
 
 or with PowerShell, the same commands for the terminal (downloads itefix-cli.exe without the browser):
 
@@ -63,7 +63,7 @@ it's one small program, nothing else to install. below is what `fix` does step b
 ## what to do if you have this
 
 1. **check it's the same thing.** `itefix status` should say the controller is stuck in ITE Upgrade Mode (048D:89DB).
-2. **try the boring safe stuff first.** full shutdown, unplug the charger, hold power 60 s. update BIOS. if ASUS has a "ROG Keyboard Firmware Update tool" for your exact model on its support page (Firmware section), run it in Windows. Strix G614 / G814 / G634 / G834 / G713 / G733 and Flow Z13 GZ302 have one. Zephyrus G16 GU605 doesn't, that's why I ended up here. if the tool quits with `GetASUSDevice fail`, try the registry trick from [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (put your firmware version in `HKLM\SOFTWARE\ASUS\Nkey_info`, "FW version"), that got a GA503QR back.
+2. **try the boring safe stuff first.** full shutdown, unplug the charger, hold power 60 s. update BIOS. if ASUS has a "ROG Keyboard Firmware Update tool" for your exact model on its support page (Firmware section), run it in Windows. Strix G614 / G814 / G634 / G834 / G713 / G733 and Flow Z13 GZ302 have one. Zephyrus G16 GU605 doesn't, that's why I ended up here. if the tool quits with `GetASUSDevice fail`, try the registry trick from [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2) (put your firmware version in `HKLM\SOFTWARE\ASUS\Nkey_info`, "FW version"), that got a GA503QR back. when `itefix fix` on Windows has nothing clean to write, it prints that command with your version filled in.
 3. **dump the chip now.** this is read only and safe:
    ```
    sudo itefix dump -o mykeyboard.bin
@@ -77,7 +77,7 @@ it's one small program, nothing else to install. below is what `fix` does step b
      then wait up to 10 minutes or power off and on. that's what fixed mine.
    - **app A bad** (B OK or both bad): don't write your own dump back. check [firmware/](firmware/) for a clean dump of your model and use that one (`refresh --ref` for the same version, `flash` for another one). nothing for your model yet: open an issue with the `itefix info` output, maybe someone has it.
    - **`boots slot B first`** in the `slot table` line: then B has to be good too, same steps with `--slots B`. and don't stop at one copy: some bootloaders stay stuck while A is broken even with B fine and selected ([#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3), [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4)). `fix` repairs every broken copy it has a clean source for
-   - **sums 0x20 more than it should** (or 0x10, 0x40...): that's one leaked bit. it can be fixed from your own dump once the bit is found, that's how [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) and [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) got theirs back. issue please, attach the dump as a zip.
+   - **sums 0x20 more than it should** (or 0x10, 0x40...): that's one leaked bit. if it sits in empty space, `fix` clears it by itself. if it's in the code it has to be found first: issue please, attach the dump as a zip, that's how [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) and [#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14) got theirs back. once the bit is known, one command clears it on the chip: `sudo itefix clear 0x1038d:10` (the address and the bit, it saves a backup and asks before writing).
    - **slot table not found**: a layout itefix doesn't know (for example the 2025 Flow Z13). itefix won't write to it. issue please, with the info output.
 5. **Linux bonus, auto repair next time:**
    ```
@@ -129,11 +129,11 @@ the official ASUS keyboard firmware for all of them is in [firmware/asus/](firmw
 
 **not supported:** ROG Flow Z13 GZ302 (2025): itefix doesn't recognize the layout and refuses to write, nothing breaks. older GL703VD / GL502VMK: unknown.
 
-**ProArt P16 H7606 (2024-25):** slot table at 0x31830, `itefix info` reads it since 0.4.0. there's a clean H7606WP .005 in [firmware/](firmware/). for the other P16 variants the official image is in Windows itself ([#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3)).
+**ProArt P16 H7606 (2024-25):** slot table at 0x31830, `itefix info` reads it since 0.4.0. there's a clean H7606WP .005 in [firmware/](firmware/). for the other P16 variants the official image is in Windows itself ([#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3)), `fix` on Windows finds it there and uses it.
 
 ## firmware in this repo
 
-[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models, plus dumps from real laptops: my GU605 .415, GA402XZ .019 and GU603VV .419 (app B), GU603ZM .404, Duo 16 GX650PZ .304, G14 GA401QM .005, ProArt P16 H7606WP .005, 106 files, `itefix fix` picks from them automatically. no file for your model? if the leaked bit landed in empty space, where the firmware has only zeros (about a third of all leaks), `fix` clears it on your own firmware, no file needed. a bit in the code itself it can't guess. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
+[firmware/](firmware/) has the official ASUS keyboard firmware for 47 Strix models and 9 Zephyrus G15 GA503 models, plus dumps from real laptops: my GU605 .415, GA402XZ .019 and GU603VV .419 (app B), GU603ZM .404, Duo 16 GX650PZ .304, G14 GA401QM .005, ProArt P16 H7606WP .005, 106 files, `itefix fix` picks from them automatically. no file for your model? if the leaked bit landed in empty space, where the firmware has only zeros (about a third of all leaks), `fix` clears it on your own firmware, no file needed. a bit in the code itself it won't guess: send me the backup, finding those got a lot quicker. **if itefix fixed your keyboard, send me your dump**: `itefix info` it, zip it, open an issue with the "share a dump" template and attach the zip. the next person with your model won't have to wait for ASUS.
 
 ## laptops with the same 048D:89DB symptom
 

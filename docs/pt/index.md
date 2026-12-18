@@ -38,6 +38,8 @@ se é você, o teclado em si provavelmente está bom. o chip que controla ele pe
 
 ![itefix: Firmware gravado com sucesso](../assets/window-pt-3-done.png)
 
+se algo der errado, clique em **Relatar um problema**: abre o issue com tudo já preenchido e a pasta com o backup, já compactado em zip. arraste o zip para o issue e envie.
+
 **o exe não abre?** faça pelo PowerShell: clique direito no Iniciar, Terminal, cole isto, Enter:
 
 ```

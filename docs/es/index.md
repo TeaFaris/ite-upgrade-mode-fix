@@ -38,6 +38,8 @@ si es tu caso, el teclado en sí probablemente está bien. el chip que lo contro
 
 ![itefix: El firmware se escribió correctamente](../assets/window-es-3-done.png)
 
+si algo sale mal, haz clic en **Informar de un problema**: se abre el issue con todo ya rellenado y la carpeta con la copia de seguridad, ya comprimida en zip. arrastra el zip al issue y envíalo.
+
 **¿el exe no arranca?** hazlo con PowerShell: clic derecho en Inicio, Terminal, pega esto, Enter:
 
 ```

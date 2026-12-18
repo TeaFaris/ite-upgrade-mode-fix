@@ -38,6 +38,8 @@ home: true
 
 ![itefix：固件写入成功](../assets/window-zh-3-done.png)
 
+如果出了问题，点 **报告问题**：会打开已经填好内容的 issue，以及备份文件所在的文件夹，备份已经打包成 zip。把 zip 拖进 issue 再提交。
+
 **exe 打不开？** 用 PowerShell：右键开始按钮，终端，粘贴这一行，回车：
 
 ```

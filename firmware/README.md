@@ -165,7 +165,7 @@ sudo itefix flash FGA00000.G614JI.315
 
 ## send me yours
 
-if itefix fixed your keyboard, or your dump shows app A checksum OK, and your model is not here yet: `itefix info` it, zip it (GitHub doesn't take .bin attachments), open an issue with the "share a dump" template, attach the zip. I'll add it, `cargo run -p itefix-tools -- index` rebuilds the list.
+if itefix fixed your keyboard, or your dump shows app A checksum OK, and your model is not here yet: `itefix info` it, zip it (GitHub doesn't take .bin attachments), open an issue with the "share a dump" template, attach the zip. I'll add it: `cargo run -p itefix-tools -- add dump.bin --issue N` checks it, puts it here and updates the list, the model pages and the counts.
 
 ## по-русски
 
@@ -190,4 +190,4 @@ if itefix fixed your keyboard, or your dump shows app A checksum OK, and your mo
 
 **руками:** команды выше. `flash` откажется если загрузчик в файле не такой как в чипе, тогда бери другую версию своей модели. если версия та же что в чипе, вместо `flash` можно `refresh --ref`.
 
-**скинь свой.** если itefix починил тебе клаву или в твоём дампе app A checksum OK, а твоей модели тут ещё нет: проверь `itefix info`, запакуй в zip (.bin гитхаб не принимает), открой issue по шаблону "share a dump" и прикрепи. добавлю, `cargo run -p itefix-tools -- index` пересобирает список.
+**скинь свой.** если itefix починил тебе клаву или в твоём дампе app A checksum OK, а твоей модели тут ещё нет: проверь `itefix info`, запакуй в zip (.bin гитхаб не принимает), открой issue по шаблону "share a dump" и прикрепи. добавлю: `cargo run -p itefix-tools -- add dump.bin --issue N` проверяет его, кладёт сюда и обновляет список, страницы моделей и счётчики.

@@ -16,6 +16,7 @@ pub mod hooks;
 pub mod image;
 pub mod json;
 pub mod lang;
+pub mod leak;
 pub mod net;
 pub mod out;
 pub mod selftest;

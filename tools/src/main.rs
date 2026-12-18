@@ -321,13 +321,77 @@ fn pages(check: bool) -> i32 {
     0
 }
 
+/// a dump from an issue: where the leaked bits most likely are. the empty space check fix does by itself,
+/// then the code around every candidate looked up in firmware/ and in the dump's own good copy
+fn leak(file: Option<&String>) -> i32 {
+    use itefix::leak::{rank, strong, Corpus};
+    let Some(file) = file else {
+        eprintln!("usage: itefix-tools leak <dump>");
+        return 2;
+    };
+    let (img, kind) = match itefix::image::load_image(file) {
+        Ok(x) => x,
+        Err(_) => return 1,
+    };
+    let Some(d) = itefix::image::describe(&img, &format!("{file} ({kind})")) else { return 1 };
+    let mut corpus = Corpus::from_dir("firmware", &[]);
+    for (i, s) in d.slots.iter().enumerate() {
+        if itefix::image::slot_state(&img, *s) == "ok" {
+            corpus.add_bytes(&format!("your app {}", itefix::image::ab(i)), &img[s.0..=s.1]);
+        }
+    }
+    corpus.finish();
+    for (i, s) in d.slots.iter().enumerate() {
+        if itefix::image::slot_state(&img, *s) != "bad" {
+            continue;
+        }
+        let name = itefix::image::ab(i);
+        let (_, stored, calc) = itefix::image::slot_ok(&img, *s);
+        let extra = stored.wrapping_sub(calc);
+        println!("\napp {name}: sums {extra:#x} more than it should");
+        if extra == 0 || extra >= 0x100 {
+            println!("  that's not a few leaked bits, nothing to rank");
+            continue;
+        }
+        if let Some(found) = itefix::image::lone_leaks(&img, *s) {
+            let spots: Vec<String> = found.iter().map(|f| format!("{:#x}:{:02x}", f.0, f.1)).collect();
+            println!("  in empty space, fix repairs this by itself. by hand: itefix clear {}", spots.join(" "));
+            continue;
+        }
+        if extra.count_ones() > 1 {
+            println!("  more than one bit: each one ranked on its own, they can also sit in the same byte");
+        }
+        for bit in (0..8).map(|k| 1u8 << k).filter(|b| extra as u8 & b != 0) {
+            let r = rank(&img, *s, bit, &corpus);
+            println!("  the {bit:#04x} bit, {} places where the code around it fits elsewhere only without it:", r.len());
+            for c in r.iter().take(8) {
+                let mut who: Vec<&str> = c.sources.iter().map(String::as_str).take(6).collect();
+                if c.sources.len() > 6 {
+                    who.push("...");
+                }
+                println!("    {:#07x}  {:02x} -> {:02x}  {:>3} sources: {}", c.at, img[c.at], img[c.at] & !bit, c.sources.len(), who.join(", "));
+                println!("             {}", c.context.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" "));
+            }
+            if strong(&r) {
+                println!("  the first one is far ahead: itefix clear {:#x}:{bit:02x}. still look at the code before giving it to anyone", r[0].at);
+            } else if !r.is_empty() {
+                println!("  nothing far ahead. look at the code around the first ones (objdump -b binary -m n1h_v3 -EB -D)");
+            } else {
+                println!("  nothing found");
+            }
+        }
+    }
+    0
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let rc = match args.first().map(String::as_str) {
         Some("index") => index(),
         Some("pages") => pages(args.iter().any(|a| a == "--check")),
+        Some("leak") => leak(args.get(1)),
         _ => {
-            eprintln!("usage: itefix-tools index | pages [--check]");
+            eprintln!("usage: itefix-tools index | pages [--check] | leak <dump>");
             2
         }
     };

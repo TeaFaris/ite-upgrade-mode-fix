@@ -11,9 +11,11 @@ the built-in keyboard of your GX650PZ is dead everywhere, even in BIOS, the touc
 
 ## what I know about the GX650PZ
 
-**no clean firmware for this model in the project yet.** itefix still reads the chip first. if only one of the two copies on it leaked and the other is fine, it writes the good one back fresh, sometimes that's enough. if it says "no clean dump", nothing was written: open an issue with your backup file. the leaked bit can often be found by hand (like in [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), [#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), [#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)).
+**clean firmware in this project.** `itefix fix` picks the right file by itself, even if the firmware on your chip is completely gone:
 
-**being looked at:** the leaked bit is found (0x1038D), waiting to hear if the fix worked ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)).
+- .304: dump from a real laptop (#14), one leaked bit in app A fixed, booted, only app A is clean, only that copy is used ([file](https://github.com/TeaFaris/ite-upgrade-mode-fix/blob/main/firmware/GX650PZ/FGA01400.GX650PZ.304.bin))
+
+**fixed before:** one leaked bit in app A at 0x1038D cleared, found by lining the code up with the GU603ZM ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)).
 
 ## fix it on Windows
 

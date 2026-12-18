@@ -1030,6 +1030,16 @@
   "app_b": "BAD"
  },
  {
+  "model": "GX650PZ",
+  "version": "304",
+  "file": "GX650PZ/FGA01400.GX650PZ.304.bin",
+  "sha256": "eae78b50612da595bb62dff41b4a2874b334136c8e0bdc5c57faf33375bb0d2d",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "dump from a real laptop (#14), one leaked bit in app A fixed, booted",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
   "model": "H7606WP",
   "version": "005",
   "file": "H7606WP/FGA00000.H7606WP.005.bin",

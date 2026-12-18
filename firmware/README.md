@@ -115,6 +115,7 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | GU603VV | .419 | [FGA00000.GU603VV.419.bin](GU603VV/FGA00000.GU603VV.419.bin) | dump from a real laptop (#11), one leaked bit in app B fixed, booted | BAD | OK |
 | GU603ZM | .404 | [FGA01300.GU603ZM.404.bin](GU603ZM/FGA01300.GU603ZM.404.bin) | dump from a real laptop (#13), one leaked bit in app A fixed, booted | OK | blank |
 | GU605 | .415 | [FGA00000.GU605.415.bin](GU605/FGA00000.GU605.415.bin) | dump from a real laptop | OK | BAD |
+| GX650PZ | .304 | [FGA01400.GX650PZ.304.bin](GX650PZ/FGA01400.GX650PZ.304.bin) | dump from a real laptop (#14), one leaked bit in app A fixed, booted | OK | blank |
 | H7606WP | .005 | [FGA00000.H7606WP.005.bin](H7606WP/FGA00000.H7606WP.005.bin) | dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted | OK | OK |
 <!-- index:end -->
 
@@ -142,6 +143,10 @@ the official image comes with Windows: the ASUS Component Firmware Update driver
 ## GU603ZM .404
 
 from rcouto1995 ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)). app B is blank on this generation, app A had one leaked bit at `0x1918E` (`04` -> `00`), in 33 KB of zeros near the end of A. found without a clean dump of this model: it's the same build as the GU603ZW .404 from [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8), app A differs only in the checksum, the name and one model id (`movi $r2, #0x402`, the ZW has `0x403`). the checksum stored in the header (`0xd7f1`) is exactly the ZW one (`0xd7e6`) plus the name and the model id, so ASUS built it with `00` there. the keyboard booted from exactly this A. by hand: `sudo itefix refresh --ref <file> --slots A`.
+
+## GX650PZ .304
+
+from thatch45 ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)). Zephyrus Duo 16, firmware `FGA01400`, the same bootloader and 0x3FC00 layout as the GU603Z, app B blank. app A had one leaked bit at `0x1038D` (`59` -> `49`), in code: `sbi $r0, [$r6 + #0xa59]` that should be `#0xa49`. that function copies `0xa51..0xa57` to `0xa46..0xa4c` one byte at a time, and the same 16 bytes are in 67 other files here, always with `49`. found by lining the code up with the GU603ZM .404 (20446 of 25454 instructions match). the keyboard booted from exactly this A. by hand: `sudo itefix refresh --ref <file> --slots A`.
 
 ## by hand
 
@@ -173,6 +178,8 @@ if itefix fixed your keyboard, or your dump shows app A checksum OK, and your mo
 **H7606WP .005** от doqix ([#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3)). app A была недописана (32 байта, потом FF, дальше старая сборка), app B живая и выбрана, а чип всё равно уходил в режим обновления на каждом холодном старте. A переписали из официального образа, после этого 5 из 5 жёстких выключений и 3 из 3 сбросов EC прошли нормально. обе копии в файле это официальная .005 байт в байт. официальный образ есть в самой винде: драйвер ASUS Component Firmware Update (`itemcufirmwareupdate.inf`, 11.82.0.5) хранит `H7606WP_REG.payload.bin` (и WM, WH) в хранилище драйверов. формат: записи `u32 адрес (LE)`, `u8 длина = 0x20`, 32 байта данных. `0x00000-0x117FF` это app A (флеш `0x2000-0x137FF`), `0x11800-0x22FFF` app B (флеш `0x20000-0x317FF`). сам апдейтер недописанную A не чинит: чип работает на .005 из B и отвечает, что обновлять нечего.
 
 **GU603ZM .404** от rcouto1995 ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)). app B на этом поколении пустая, в app A был один утёкший бит на `0x1918E` (`04` -> `00`), посреди 33 КБ нулей в конце A. нашёлся без чистого дампа этой модели: это та же сборка, что GU603ZW .404 из [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8), app A отличается только суммой, названием и одним номером модели (`movi $r2, #0x402`, у ZW `0x403`). сумма в заголовке (`0xd7f1`) ровно как у ZW (`0xd7e6`) плюс название и номер модели, значит асус собирал её с `00` в этом месте. клава загрузилась ровно с этой A. руками: `sudo itefix refresh --ref <файл> --slots A`.
+
+**GX650PZ .304** от thatch45 ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)). Zephyrus Duo 16, прошивка `FGA01400`, тот же загрузчик и та же разметка с таблицей на 0x3FC00, что у GU603Z, app B пустая. в app A был один утёкший бит на `0x1038D` (`59` -> `49`), в коде: `sbi $r0, [$r6 + #0xa59]`, а должно быть `#0xa49`. эта функция по байту копирует `0xa51..0xa57` в `0xa46..0xa4c`, и те же 16 байт есть ещё в 67 файлах отсюда, везде с `49`. нашёлся сравнением кода с GU603ZM .404 (совпадают 20446 из 25454 инструкций). клава загрузилась ровно с этой A. руками: `sudo itefix refresh --ref <файл> --slots A`.
 
 **руками:** команды выше. `flash` откажется если загрузчик в файле не такой как в чипе, тогда бери другую версию своей модели. если версия та же что в чипе, вместо `flash` можно `refresh --ref`.
 

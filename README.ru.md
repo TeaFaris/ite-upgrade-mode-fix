@@ -117,7 +117,7 @@ itefix fix             # винда
 
 **проверено на железе:** ROG Zephyrus G16 **GU605MI** (2024, ITE8252, прошивка .415). остальные GU605M (GU605MV, GU605MY, GU605MZ, GU605MU) скорее всего такие же.
 
-**другие люди уже починили через itefix:** Zephyrus G14 GA402XV ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1), винда), G14 GA402XZ ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9)), G16 GU603VV ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), винда), M16 GU603ZM ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), винда), G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6), винда, патченый itefix).
+**другие люди уже починили через itefix:** Zephyrus G14 GA402XV ([#1](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/1), винда), G14 GA402XZ ([#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9)), G16 GU603VV ([#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11), винда), M16 GU603ZM ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), винда), Duo 16 GX650PZ ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14), линукс), G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6), винда, патченый itefix).
 
 **должно работать, сам не проверял:** тот же чип ITE8252 и тот же загрузчик. `itefix info` читает все 47 официальных прошивок клавы асуса для них и обе контрольные суммы сходятся, а kbfw этим же протоколом уже вернул G614PP:
 
@@ -125,7 +125,7 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 
 официальные прошивки клавы от асуса для всех них лежат в [firmware/asus/](firmware/), без изменений из асусовских пакетов "ROG Keyboard Firmware Update". так что даже если прошивка в чипе совсем мёртвая, `itefix fix` сам скачает нужный файл и запишет обратно, и из линукса тоже, где асусовская утилита не работает. версию берёт ту, у которой загрузчик совпадает с твоим чипом.
 
-**Zephyrus 2021-2022, таблица слотов на 0x3FC00:** прошивки `FGA01200` / `FGA01300`, в строках чипа `ITE8259` (GA401Q, GA503, GA402R, GU603Z). загрузчик тот же, просто таблица лежит в конце чипа, а app B пустая. нашёл puneethsaiN в [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6). люди уже починили через itefix или руками: G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)), M16 GU603ZW ([#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8)), M16 GU603ZM ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)). чистый GU603ZM .404 лежит в [firmware/](firmware/). официальные прошивки асуса для GA503 (IC, IE, IH, IM, QC, QE, QM, QR, QS, .009 и .409) лежат в [firmware/asus/](firmware/), вытащены из асусовской утилиты, скинули в [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2).
+**Zephyrus 2021-2023, таблица слотов на 0x3FC00:** прошивки `FGA01200` / `FGA01300` / `FGA01400`, в строках чипа `ITE8259` (GA401Q, GA503, GA402R, GU603Z, GX650P). загрузчик тот же, просто таблица лежит в конце чипа, а app B пустая. нашёл puneethsaiN в [#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6). люди уже починили через itefix или руками: G14 GA401QC ([#6](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/6)), M16 GU603ZW ([#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8)), M16 GU603ZM ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)), Duo 16 GX650PZ ([#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14)). чистые GU603ZM .404 и GX650PZ .304 лежат в [firmware/](firmware/). официальные прошивки асуса для GA503 (IC, IE, IH, IM, QC, QE, QM, QR, QS, .009 и .409) лежат в [firmware/asus/](firmware/), вытащены из асусовской утилиты, скинули в [#2](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/2).
 
 **не поддерживается:** ROG Flow Z13 GZ302 (2025): itefix не узнаёт разметку и писать отказывается, ничего не сломается. старые GL703VD / GL502VMK: неизвестно.
 
@@ -133,7 +133,7 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 
 ## прошивки в репе
 
-в [firmware/](firmware/) лежат официальные прошивки клавы от асуса для 47 моделей Strix и 9 моделей Zephyrus G15 GA503, плюс дампы с живых ноутов: мой GU605 .415, GA402XZ .019 и GU603VV .419 (app B), GU603ZM .404, ProArt P16 H7606WP .005, 104 файла, `itefix fix` выбирает из них сам. **если itefix починил тебе клаву, скинь мне свой дамп**: проверь через `itefix info`, запакуй в zip, открой issue по шаблону "share a dump" и прикрепи. следующему с такой же моделью не придётся ждать асус.
+в [firmware/](firmware/) лежат официальные прошивки клавы от асуса для 47 моделей Strix и 9 моделей Zephyrus G15 GA503, плюс дампы с живых ноутов: мой GU605 .415, GA402XZ .019 и GU603VV .419 (app B), GU603ZM .404, Duo 16 GX650PZ .304, ProArt P16 H7606WP .005, 105 файлов, `itefix fix` выбирает из них сам. **если itefix починил тебе клаву, скинь мне свой дамп**: проверь через `itefix info`, запакуй в zip, открой issue по шаблону "share a dump" и прикрепи. следующему с такой же моделью не придётся ждать асус.
 
 ## ноуты с тем же 048D:89DB
 
@@ -152,12 +152,14 @@ ROG Strix G16 / G18 / SCAR: G614FM, G614FP, G614FR, G614JI, G614JJ, G614JU, G614
 | ROG Zephyrus G14 GA402XZ | [#9](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/9) | убрали один утёкший бит в app B, `refresh --slots B` |
 | ROG Zephyrus M16 GU603ZW | [#8](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/8) | убрали один утёкший бит в app A |
 | ROG Zephyrus M16 GU603ZM | [#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13) | убрали один утёкший бит в app A (0x1918E, нашёлся сравнением с GU603ZW .404), `refresh --slots A` |
+| ROG Zephyrus Duo 16 GX650PZ | [#14](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/14) | убрали один утёкший бит в app A (0x1038D, неправильный адрес в одной инструкции, нашёлся сравнением кода с GU603ZM .404), `refresh --slots A` |
 | ProArt P16 H7606WI | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | поправили бит в B, дописали недописанную A из официального CFU пакета |
 | ProArt P16 H7606WP | [#3](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/3) | A недописана, B живая и выбрана, всё равно висит. переписали A из официального CFU пакета, холодный старт переживает |
 | ROG Zephyrus G16 GU603VV | [#11](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/11) | убрали один утёкший бит в app B (0x272FF, нашёлся без чистого дампа), `refresh --slots B` |
 | ROG Strix G17 G713QR | [#4](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/4) | открыто: один утёкший бит в app A, B живая |
 | ROG Zephyrus G14 GA402RJ | [#7](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/7) | открыто |
 | ROG Strix SCAR 15 G533QS | [#5](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/5) | открыто |
+| ROG Zephyrus G14 GA401QM | [#16](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/16) | открыто: один утёкший бит в app A, найден |
 
 если твоей модели нет, открой issue, добавлю.
 

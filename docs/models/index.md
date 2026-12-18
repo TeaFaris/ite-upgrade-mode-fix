@@ -26,7 +26,7 @@ every laptop I know something about. if yours isn't here, run itefix anyway: it 
 
 **ROG Zephyrus Duo 16:** [GX650PZ](GX650PZ.html)
 
-**ROG Zephyrus G14:** [GA401QC](GA401QC.html), [GA402RJ](GA402RJ.html), [GA402XV](GA402XV.html), [GA402XZ](GA402XZ.html)
+**ROG Zephyrus G14:** [GA401QC](GA401QC.html), [GA401QM](GA401QM.html), [GA402RJ](GA402RJ.html), [GA402XV](GA402XV.html), [GA402XZ](GA402XZ.html)
 
 **ROG Zephyrus G15:** [GA503IC](GA503IC.html), [GA503IE](GA503IE.html), [GA503IH](GA503IH.html), [GA503IM](GA503IM.html), [GA503QC](GA503QC.html), [GA503QE](GA503QE.html), [GA503QM](GA503QM.html), [GA503QR](GA503QR.html), [GA503QS](GA503QS.html)
 

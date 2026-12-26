@@ -85,6 +85,27 @@ pub fn find_descriptor(img: &[u8]) -> Option<Descriptor> {
     None
 }
 
+/// the older ITE8291 chips (GX531GW 2018, F0NK1100 firmware, issue #19): 128 KiB of flash, so a 256 KiB read
+/// shows it twice, one app and no slot table. the app starts with its own header at 0x2000: checksum (BE,
+/// the same sum as a slot), two zero bytes, start and end (LE u32). the ISP block is at 0x1E000 like on the
+/// newer chips, its ITE8291-BBK string is what says this is that chip. the two halves of a read are the same
+/// cells read twice, so a weak cell can differ between them. a 128 KiB file gets padded with FF instead
+pub fn old_layout(img: &[u8]) -> Option<Slot> {
+    if img.len() < CHIP_SIZE {
+        return None;
+    }
+    let (lo, hi) = img[..CHIP_SIZE].split_at(CHIP_SIZE / 2);
+    let differ: u32 = lo.iter().zip(hi).map(|(a, b)| (a ^ b).count_ones()).sum();
+    if differ > MAX_LEAK_BITS && hi.iter().any(|&b| b != 0xFF) {
+        return None;
+    }
+    let (start, end) = (u32le(img, 0x2004), u32le(img, 0x2008));
+    if start != 0x2000 || !(0x4000 < end && end < ISP_BLOCK.0) || find(&img[ISP_BLOCK.0..ISP_BLOCK.1], b"ITE8291-BBK", 0).is_none() {
+        return None;
+    }
+    Some((0x2002, end, 0x2000))
+}
+
 /// (ok, stored, calculated)
 pub fn slot_ok(img: &[u8], slot: Slot) -> (bool, u16, u16) {
     let (start, end, base) = slot;
@@ -144,35 +165,54 @@ pub fn describe(img: &[u8], label: &str) -> Option<Descriptor> {
     let names: BTreeSet<String> =
         fw.iter().filter(|(_, n)| n.matches('.').count() == 2).map(|(_, n)| n.trim().to_string()).collect();
     let names: Vec<String> = names.into_iter().collect();
+    let old = find_descriptor(img).is_none().then(|| old_layout(img)).flatten();
+    let names = match (names.is_empty(), old) {
+        // F0NK1100.GX531GW.201 right after the header
+        (true, Some(_)) => {
+            let n: String = img[0x2010..0x2040].iter().take_while(|&&c| (32..127).contains(&c)).map(|&c| c as char).collect();
+            if n.matches('.').count() == 2 { vec![n] } else { vec![] }
+        }
+        _ => names,
+    };
     say!("  firmware   : {}", if names.is_empty() { "no FGA name found".to_string() } else { names.join(", ") });
     let chips: BTreeSet<String> = strings_at(img, b"ITE82").into_iter().map(|(_, n)| n).collect();
     if !chips.is_empty() {
         say!("  chip       : {}", chips.into_iter().collect::<Vec<_>>().join(", "));
     }
     let Some(d) = find_descriptor(img) else {
+        if let Some(slot) = old {
+            say!("  slot table : none, older ITE8291 layout: 128 KiB (a read shows it twice), one app, ISP block at {:#x}", ISP_BLOCK.0);
+            say_app(img, 0, slot);
+            say!("  on this chip itefix only clears leaked bits (itefix clear), fix and the rest don't write to it");
+            return None;
+        }
         say!("  slot table : not found (unknown layout, itefix will not write to this chip)");
         return None;
     };
     say!("  slot table : at {:#x}, chip id {:#06x}, boots slot {} first", d.offset, d.chip_id, ab(d.select as usize & 1));
     for (i, slot) in d.slots.iter().enumerate() {
-        let (ok, stored, calc) = slot_ok(img, *slot);
-        let blank = slot_state(img, *slot) == "blank";
-        let state = if blank {
-            "blank".to_string()
-        } else if ok {
-            "checksum OK".to_string()
-        } else {
-            format!("checksum BAD (stored {stored:#06x}, calc {calc:#06x})")
-        };
-        say!("  app {}      : {:#07x}-{:#07x}  {}", ab(i), slot.2, slot.1, state);
-        if !blank && !ok {
-            let extra = stored.wrapping_sub(calc);
-            if 0 < extra && extra < 0x100 {
-                say!("               sums {:#x} more than it should. leaks (0 -> 1) only ever add, so that looks like {} leaked bit(s), not a different firmware", extra, extra.count_ones());
-            }
-        }
+        say_app(img, i, *slot);
     }
     Some(d)
+}
+
+fn say_app(img: &[u8], i: usize, slot: Slot) {
+    let (ok, stored, calc) = slot_ok(img, slot);
+    let blank = slot_state(img, slot) == "blank";
+    let state = if blank {
+        "blank".to_string()
+    } else if ok {
+        "checksum OK".to_string()
+    } else {
+        format!("checksum BAD (stored {stored:#06x}, calc {calc:#06x})")
+    };
+    say!("  app {}      : {:#07x}-{:#07x}  {}", ab(i), slot.2, slot.1, state);
+    if !blank && !ok {
+        let extra = stored.wrapping_sub(calc);
+        if 0 < extra && extra < 0x100 {
+            say!("               sums {:#x} more than it should. leaks (0 -> 1) only ever add, so that looks like {} leaked bit(s), not a different firmware", extra, extra.count_ones());
+        }
+    }
 }
 
 pub fn ab(i: usize) -> char {

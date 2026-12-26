@@ -12,6 +12,8 @@ use std::io;
 pub struct Chip {
     pub dev: Box<dyn Transport>,
     pub writable: BTreeSet<usize>,
+    /// write reads this whole range back too, not only the sectors it wrote (the older ITE8291, #19)
+    pub verify_all: Option<(usize, usize)>,
 }
 
 fn addr3(a: usize) -> [u8; 3] {
@@ -31,7 +33,7 @@ fn part(d: &[u8], from: usize, n: usize) -> &[u8] {
 
 impl Chip {
     pub fn new(dev: Box<dyn Transport>) -> Chip {
-        Chip { dev, writable: BTreeSet::new() }
+        Chip { dev, writable: BTreeSet::new(), verify_all: None }
     }
 
     /// waits up to 30 s for the controller in ITE Upgrade Mode

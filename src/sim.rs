@@ -20,6 +20,13 @@ pub struct SimChip {
     /// weak cells: (address, bits, reads so far). every other read shows the bits set, until the sector
     /// is erased
     pub weak: Vec<(usize, u8, usize)>,
+    /// a smaller flash than the addresses go: past its end they wrap to the start again, the way a 256 KiB
+    /// read of the 128 KiB ITE8291 shows it twice (#19)
+    pub size: Option<usize>,
+    /// bytes one erase command wipes, from the start of the block the address is in
+    pub erase_size: usize,
+    /// a cell somewhere else that leaks while a sector is programmed: (address, bits)
+    pub leak_on_program: Option<(usize, u8)>,
 }
 
 impl SimChip {
@@ -34,6 +41,9 @@ impl SimChip {
             trace: Sha256::new(),
             flaky: None,
             weak: Vec::new(),
+            size: None,
+            erase_size: SECTOR,
+            leak_on_program: None,
         }
     }
 
@@ -47,8 +57,13 @@ impl SimChip {
         if op == 0xD1 {
             let (a, n) = (a24(), p[4] as usize);
             let mut r = vec![0xD1, p[1], p[2], p[3], p[4]];
-            let lo = a.min(self.mem.len());
-            r.extend_from_slice(&self.mem[lo..(a + n).min(self.mem.len())]);
+            match self.size {
+                Some(size) => r.extend((a..a + n).map(|i| self.mem[i % size])),
+                None => {
+                    let lo = a.min(self.mem.len());
+                    r.extend_from_slice(&self.mem[lo..(a + n).min(self.mem.len())]);
+                }
+            }
             for w in &mut self.weak {
                 if (a..a + n).contains(&w.0) {
                     w.2 += 1;
@@ -70,20 +85,26 @@ impl SimChip {
             self.reply = vec![op, (s & 0xFF) as u8, (s >> 8) as u8];
         } else if op == 0xC2 {
             let a = a24();
-            for b in &mut self.mem[a..a + SECTOR] {
+            let lo = self.size.map_or(a, |s| a % s) / self.erase_size * self.erase_size;
+            let hi = (lo + self.erase_size).min(self.mem.len());
+            for b in &mut self.mem[lo..hi] {
                 *b = 0xFF;
             }
             self.erased.push(a);
-            self.weak.retain(|w| !(a..a + SECTOR).contains(&w.0));
+            self.weak.retain(|w| !(lo..hi).contains(&w.0));
         } else if op == 0xC3 {
             self.pending = Some(a24());
         }
         if op == 0xC0 {
             let a = self.pending.unwrap_or(0);
+            let a = self.size.map_or(a, |s| a % s);
             for i in 0..SECTOR {
                 self.mem[a + i] &= self.buf[i];
             }
             self.programmed.push(a);
+            if let Some((at, bits)) = self.leak_on_program {
+                self.mem[at] |= bits;
+            }
         }
     }
 }

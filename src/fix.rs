@@ -113,7 +113,8 @@ fn protected(chip: &mut Chip) -> R<Vec<u8>> {
     Ok(p)
 }
 
-/// write and verify. 0 done, 5 some sectors failed (run again), 6 bootloader or ISP block changed
+/// write and verify. 0 done, 5 some sectors failed (run again), 6 bootloader or ISP block changed, or on the
+/// older chip (chip.verify_all) a sector that wasn't written
 pub fn write(chip: &mut Chip, reference: &[u8], sectors: &[usize], mut progress: Option<&mut dyn FnMut(usize, usize)>) -> R<i32> {
     say!("== writing {} sectors", sectors.len());
     let prot0 = protected(chip)?;
@@ -144,8 +145,46 @@ pub fn write(chip: &mut Chip, reference: &[u8], sectors: &[usize], mut progress:
     if prot != prot0 {
         return Ok(6);
     }
+    let older = "don't run clear again, it would read what's on the chip now. open an issue with this text and the backup, it has everything. the boot code and the ISP block are untouched, so the chip stays in upgrade mode.";
+    if let Some((lo, hi)) = chip.verify_all {
+        // an erase that wipes more than its 1 KiB leaves the sectors around it empty, and those weren't written.
+        // a few bits off is a weak cell reading differently, that's not from this write
+        let now = chip.read_range(lo, hi)?;
+        let (mut wiped, mut other) = (Vec::new(), Vec::new());
+        for s in (lo..hi).step_by(SECTOR).filter(|s| !sectors.contains(s)) {
+            let want = &reference[s..s + SECTOR];
+            match now.get(s - lo..s - lo + SECTOR) {
+                Some(cur) if cur == want => {}
+                Some(cur) if cur.iter().all(|&b| b == 0xFF) => wiped.push(s),
+                Some(cur) => {
+                    let bits: u32 = cur.iter().zip(want).map(|(a, b)| (a ^ b).count_ones()).sum();
+                    if bits <= MAX_LEAK_BITS {
+                        say!("  {s:#07x}: {bits} bit(s) read differently than before the write. a weak cell, that's not from this write");
+                    } else {
+                        other.push(s);
+                    }
+                }
+                None => other.push(s),
+            }
+        }
+        if !wiped.is_empty() {
+            say!("  sectors erased without being written: {}", join(wiped.iter().take(8).map(|s| format!("{s:#x}")), ", "));
+            say!("one erase on this chip wipes more than 1 KiB. {older}");
+            return Ok(6);
+        }
+        if !other.is_empty() {
+            say!("  sectors that changed without being written: {}", join(other.iter().take(8).map(|s| format!("{s:#x}")), ", "));
+            say!("{older}");
+            return Ok(6);
+        }
+        say!("  the rest of the app is unchanged");
+    }
     if !bad.is_empty() || !failed.is_empty() {
-        say!("some sectors failed. Run the same command again, nothing is lost while the ISP block is alive.");
+        if chip.verify_all.is_some() {
+            say!("the sector didn't take. {older}");
+        } else {
+            say!("some sectors failed. Run the same command again, nothing is lost while the ISP block is alive.");
+        }
         return Ok(5);
     }
     say!("done. The controller loads the new app at its next restart: wait up to 10 minutes or power the laptop off and on.");
@@ -391,6 +430,9 @@ pub fn run_fix(chip: &mut Chip, yes: bool, get: Get, backup: bool, ask: Ask, mut
     }
     let Some(d) = describe(&img, "your chip") else {
         facts.why = Some("layout");
+        if old_layout(&img).is_some() {
+            return Err(die("fix doesn't work on this older chip, it has one app and no slot table. nothing was written. please open an issue with the text above and the backup: if the checksum is off by a bit, it can be found by hand and cleared with itefix clear.", 4));
+        }
         return Err(die("this keyboard chip has a layout itefix doesn't know (for example ITE8259 on the 2025 Flow Z13). nothing was written. please open an issue with the text above.", 4));
     };
     let (model, version) = chip_firmware(&img);
@@ -568,22 +610,41 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
     let mut chip = Chip::open()?;
     say!("== reading your keyboard chip (nothing is written yet)");
     let img = chip.read_range(0, CHIP_SIZE)?;
-    let Some(d) = describe(&img, "your chip") else {
-        return Err(die("this keyboard chip has a layout itefix doesn't know. nothing was written.", 4));
+    // the older ITE8291 (#19) has one app and no slot table: app A twice in the Descriptor, which only goes
+    // to plan below with "A". its ISP block never had a write from itefix, so only the sectors with the
+    // bits get erased, not the whole app, and the whole app is read back after
+    let (d, old) = match describe(&img, "your chip") {
+        Some(d) => (d, false),
+        None => match old_layout(&img) {
+            Some(s) => (Descriptor { offset: s.2, slots: [s, s], select: 0, chip_id: 0 }, true),
+            None => return Err(die("this keyboard chip has a layout itefix doesn't know. nothing was written.", 4)),
+        },
     };
-    let slot_of = |a: usize| d.slots.iter().position(|s| s.0 <= a && a <= s.1);
+    let apps = if old { &d.slots[..1] } else { &d.slots[..] };
+    let slot_of = |a: usize| apps.iter().position(|s| s.0 <= a && a <= s.1);
     for &(a, _) in &want {
         if slot_of(a).is_none() {
-            let what = if a < 0x2000 {
-                "the bootloader"
+            let what = if a >= CHIP_SIZE {
+                if old { "is nowhere, this chip has 128 KiB, it ends at 0x1ffff" } else { "is nowhere, the chip ends at 0x3ffff" }
+            } else if old && a >= CHIP_SIZE / 2 {
+                "is in the second copy a read shows. this chip has 128 KiB, it ends at 0x1ffff"
+            } else if a < 0x2000 {
+                if old { "is in the boot code" } else { "is in the bootloader" }
             } else if (ISP_BLOCK.0..ISP_BLOCK.1).contains(&a) {
-                "the ISP block"
-            } else if a >= CHIP_SIZE {
-                "nowhere, the chip ends at 0x3ffff"
+                "is in the ISP block"
+            } else if old {
+                "is outside the app"
             } else {
-                "neither app A nor app B"
+                "is in neither app A nor app B"
             };
-            return Err(die(format!("{a:#x} is in {what}. itefix only clears bits inside app A or B. nothing was written."), 4));
+            let only = if old { format!("the app ({:#x}-{:#x} on this chip)", apps[0].2, apps[0].1) } else { "app A or B".to_string() };
+            return Err(die(format!("{a:#x} {what}. itefix only clears bits inside {only}. nothing was written."), 4));
+        }
+        // a sector that was erased and never programmed, from an earlier try that didn't finish: its bytes all
+        // read FF, so the bit looks set and the checksum way off. say that, not "that's not the leak"
+        let s = a / SECTOR * SECTOR;
+        if old && img[s..s + SECTOR].iter().all(|&b| b == 0xFF) {
+            return Err(die(format!("the 1 KiB at {s:#x} is empty, an earlier write there didn't finish. nothing was written. open an issue with this text and your first backup, it has what belongs there."), 4));
         }
     }
     // the bits, where not given: only when the copy has this one address and its checksum is off by one bit.
@@ -641,9 +702,23 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
     let p = save_backup(&img)?;
     say!("  backup saved: {p}  (keep it, it's a copy of your chip)");
     let slots: String = touched.iter().map(|&i| ab(i)).collect();
-    chip.writable = touched.iter().flat_map(|&i| slot_sectors(d.slots[i])).collect();
-    let sectors = plan(&mut chip, &fixed, &d, &slots, false)?;
-    confirm(yes, &format!("\nabout to rewrite app {} with those bits cleared ({} sectors). Laptop on AC power, don't close the lid.", join(slots.chars(), " and "), sectors.len()))?;
+    let with_bits = |s: &usize| spots.iter().any(|&(a, _)| (*s..*s + SECTOR).contains(&a));
+    chip.writable = touched.iter().flat_map(|&i| slot_sectors(d.slots[i])).filter(|s| !old || with_bits(s)).collect();
+    let mut sectors = plan(&mut chip, &fixed, &d, &slots, false)?;
+    if old {
+        sectors.retain(with_bits);
+        say!("  older chip: only the sector(s) with the bits get erased and written, the rest of the app stays as it is");
+    }
+    let what = if old {
+        format!("erase and rewrite {} KiB ({})", sectors.len(), join(sectors.iter().map(|s| format!("{s:#x}")), ", "))
+    } else {
+        format!("rewrite app {}", join(slots.chars(), " and "))
+    };
+    let n = if old { String::new() } else { format!(" ({} sectors)", sectors.len()) };
+    confirm(yes, &format!("\nabout to {what} with those bits cleared{n}. Laptop on AC power, don't close the lid."))?;
+    if old {
+        chip.verify_all = Some((0x2000, ISP_BLOCK.0));
+    }
     let rc = write(&mut chip, &fixed, &sectors, None)?;
     if rc == 0 {
         say!("\nDONE. now either wait up to 10 minutes, or shut the laptop down completely and turn it on again.");

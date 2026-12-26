@@ -13,9 +13,10 @@ the built-in keyboard of your GU603ZM is dead everywhere, even in BIOS, the touc
 
 **clean firmware in this project.** `itefix fix` picks the right file by itself, even if the firmware on your chip is completely gone:
 
+- .004: dump from a real laptop (#20), one leaked bit in app A fixed, booted, only app A is clean, only that copy is used ([file](https://github.com/TeaFaris/ite-upgrade-mode-fix/blob/main/firmware/GU603ZM/FGA01300.GU603ZM.004.bin))
 - .404: dump from a real laptop (#13), one leaked bit in app A fixed, booted, only app A is clean, only that copy is used ([file](https://github.com/TeaFaris/ite-upgrade-mode-fix/blob/main/firmware/GU603ZM/FGA01300.GU603ZM.404.bin))
 
-**fixed before:** one leaked bit in app A at 0x1918E cleared, found by comparing with the GU603ZW ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13)).
+**fixed before:** one leaked bit in app A cleared: 0x1918E on the .404, found by comparing with the GU603ZW, and 0x37BD on the .004, a pop25 that didn't match its push25 ([#13](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/13), [#20](https://github.com/TeaFaris/ite-upgrade-mode-fix/issues/20)).
 
 ## fix it on Windows
 

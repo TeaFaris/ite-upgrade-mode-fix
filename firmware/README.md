@@ -114,6 +114,7 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | GA503QS | .009 | [FGA01200.GA503QS.009.bin](asus/GA503QS/FGA01200.GA503QS.009.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GA503QS | .409 | [FGA01200.GA503QS.409.bin](asus/GA503QS/FGA01200.GA503QS.409.bin) | ASUS ROG keyboard tool, shared in issue #2 | OK | blank |
 | GU603VV | .419 | [FGA00000.GU603VV.419.bin](GU603VV/FGA00000.GU603VV.419.bin) | dump from a real laptop (#11), one leaked bit in app B fixed, booted | BAD | OK |
+| GU603ZM | .004 | [FGA01300.GU603ZM.004.bin](GU603ZM/FGA01300.GU603ZM.004.bin) | dump from a real laptop (#20), one leaked bit in app A fixed, booted | OK | blank |
 | GU603ZM | .404 | [FGA01300.GU603ZM.404.bin](GU603ZM/FGA01300.GU603ZM.404.bin) | dump from a real laptop (#13), one leaked bit in app A fixed, booted | OK | blank |
 | GU605 | .415 | [FGA00000.GU605.415.bin](GU605/FGA00000.GU605.415.bin) | dump from a real laptop | OK | BAD |
 | GX650PZ | .304 | [FGA01400.GX650PZ.304.bin](GX650PZ/FGA01400.GX650PZ.304.bin) | dump from a real laptop (#14), one leaked bit in app A fixed, booted | OK | blank |

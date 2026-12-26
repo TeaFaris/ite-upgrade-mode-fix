@@ -709,6 +709,11 @@ mod tests {
         Add { dump: dump.into(), issues: issues.to_vec(), note: note.map(String::from), source: None }
     }
 
+    /// files in the copy's index now, so a dump added to the repo doesn't break these tests
+    fn files_in(r: &Path) -> usize {
+        json::parse(&fs::read_to_string(r.join("firmware/index.json")).unwrap()).unwrap().arr().len()
+    }
+
     fn entry<'a>(index: &'a Json, file: &str) -> &'a Json {
         index.arr().iter().find(|e| e.s("file") == file).unwrap()
     }
@@ -716,19 +721,20 @@ mod tests {
     #[test]
     fn a_new_version_of_a_known_model_goes_in_everywhere() {
         let r = repo_copy("version");
+        let n = files_in(&r) + 1;
         let d = dump(&r, "GA401QM.005", "GA401QM.006", false);
         let todo = add(&r, &args(&d, &[20], None)).unwrap();
         let file = r.join("firmware/GA401QM/FGA01200.GA401QM.006.bin");
         assert_eq!(fs::read(&file).unwrap(), fs::read(&d).unwrap());
         let index = json::parse(&fs::read_to_string(r.join("firmware/index.json")).unwrap()).unwrap();
-        assert_eq!(index.arr().len(), 107);
+        assert_eq!(index.arr().len(), n);
         let e = entry(&index, "GA401QM/FGA01200.GA401QM.006.bin");
         assert_eq!((e.s("version"), e.s("source"), e.s("app_a"), e.s("app_b")), ("006", "dump from a real laptop (#20), booted", "OK", "blank"));
         assert!(entry(&index, "GA401QM/FGA01200.GA401QM.005.bin").s("source").contains("(#16)"));
         let extra = fs::read_to_string(r.join("tools/models_extra.json")).unwrap();
         assert!(extra.contains(r#"{"model": "GA401QM", "issues": [15, 16, 20], "status": "fixed", "note": "one leaked bit in app A at 0x16900 cleared, a lone byte in empty space"}"#), "{extra}");
-        assert!(fs::read_to_string(r.join("README.md")).unwrap().contains("H7606WP .005, GA401QM .006, 107 files, `itefix fix`"));
-        assert!(fs::read_to_string(r.join("README.ru.md")).unwrap().contains("H7606WP .005, GA401QM .006, 107 файлов, `itefix fix`"));
+        assert!(fs::read_to_string(r.join("README.md")).unwrap().contains(&format!("H7606WP .005, GA401QM .006, {}, `itefix fix`", files_en(n))));
+        assert!(fs::read_to_string(r.join("README.ru.md")).unwrap().contains(&format!("H7606WP .005, GA401QM .006, {}, `itefix fix`", files_ru(n))));
         assert!(fs::read_to_string(r.join("docs/models/GA401QM.md")).unwrap().contains("- .006: dump from a real laptop (#20), booted"));
         assert!(fs::read_to_string(r.join("firmware/README.md")).unwrap().contains("FGA01200.GA401QM.006.bin"));
         assert!(readme_check(&r).is_empty());
@@ -794,10 +800,11 @@ mod tests {
     fn pages_check_notices_a_count_in_the_readme_that_is_off() {
         let r = repo_copy("count");
         assert!(readme_check(&r).is_empty(), "{:?}", readme_check(&r));
+        let n = files_in(&r);
         let p = r.join("README.ru.md");
-        fs::write(&p, fs::read_to_string(&p).unwrap().replace("106 файлов", "105 файлов")).unwrap();
+        fs::write(&p, fs::read_to_string(&p).unwrap().replace(&files_ru(n), &files_ru(n - 1))).unwrap();
         let bad = readme_check(&r);
-        assert!(bad.len() == 1 && bad[0].contains("README.ru.md") && bad[0].contains("106"), "{bad:?}");
+        assert!(bad.len() == 1 && bad[0].contains("README.ru.md") && bad[0].contains(&n.to_string()), "{bad:?}");
         let _ = fs::remove_dir_all(&r);
     }
 

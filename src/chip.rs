@@ -97,7 +97,9 @@ impl Chip {
     }
 
     pub fn guard(&self, s: usize) -> R<()> {
-        if s % SECTOR != 0 || !self.writable.contains(&s) || s < 0x2000 || (ISP_BLOCK.0..ISP_BLOCK.1).contains(&s) {
+        // the older chip: nothing outside the range write reads back, so never its second copy at 0x20000+
+        let outside = self.verify_all.is_some_and(|(lo, hi)| !(lo..hi).contains(&s));
+        if s % SECTOR != 0 || !self.writable.contains(&s) || s < 0x2000 || (ISP_BLOCK.0..ISP_BLOCK.1).contains(&s) || outside {
             return Err(Stop::Text(format!("refusing to touch sector {s:#x}")));
         }
         Ok(())
@@ -140,6 +142,10 @@ impl Chip {
 
     fn program(&mut self, s: usize, d: &[u8]) -> R<()> {
         self.guard(s)?;
+        self.program_staged(s, d)
+    }
+
+    fn program_staged(&mut self, s: usize, d: &[u8]) -> R<()> {
         let a = addr3(s);
         self.dev.set_feature(&[0xC3, a[0], a[1], a[2], 0x00, 0x04])?;
         hooks::sleep(0.005);
@@ -165,6 +171,47 @@ impl Chip {
             return Ok(true);
         }
         say!("  {s:#07x}: read-back mismatch (try {attempt})");
+        Ok(false)
+    }
+
+    /// the older ITE8291 only (#19): program a sector without an erase. only when it reads blank, which is
+    /// what an erase leaves, or partly programmed toward `d` (every byte has all of d's bits set: a program
+    /// that was cut off), so it can only put back what a wider erase or a cut off write took. never the ISP
+    /// block or anything past it. false when it didn't take, or when the sector has a bit cleared that `d`
+    /// has set, which only an erase could fix
+    pub fn fill(&mut self, s: usize, d: &[u8]) -> R<bool> {
+        if self.verify_all.is_none() || s % SECTOR != 0 || s >= ISP_BLOCK.0 || d.len() != SECTOR {
+            return Err(Stop::Text(format!("refusing to fill sector {s:#x}")));
+        }
+        let sum = d.iter().fold(0u16, |a, &b| a.wrapping_add(b as u16));
+        for attempt in 1..5 {
+            let step = (|| -> R<Option<bool>> {
+                let cur = self.read_sector(s)?;
+                if cur == d {
+                    return Ok(Some(true));
+                }
+                if !cur.iter().zip(d).all(|(&c, &w)| c & w == w) {
+                    return Ok(Some(false));
+                }
+                if self.stage(d)? != sum {
+                    say!("  {s:#07x}: staging checksum mismatch (try {attempt})");
+                    return Ok(None);
+                }
+                self.program_staged(s, d)?;
+                hooks::sleep(0.05);
+                Ok(if self.read_sector(s)? == d { Some(true) } else { None })
+            })();
+            match step {
+                Ok(Some(true)) => return Ok(true),
+                Ok(Some(false)) => {
+                    say!("  {s:#07x}: has bits cleared that should be set, that needs an erase");
+                    return Ok(false);
+                }
+                Ok(None) => say!("  {s:#07x}: read-back mismatch (try {attempt})"),
+                Err(Stop::Io(_)) => self.reopen()?,
+                Err(e) => return Err(e),
+            }
+        }
         Ok(false)
     }
 

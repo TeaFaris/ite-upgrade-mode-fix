@@ -113,16 +113,56 @@ fn protected(chip: &mut Chip) -> R<Vec<u8>> {
     Ok(p)
 }
 
+fn blank(d: &[u8]) -> bool {
+    d.iter().all(|&b| b == 0xFF)
+}
+
+/// byte by byte, `cur` is `want` with some bits still set: what a program that was cut off leaves, or a cell
+/// that reads set once in a while
+fn on_its_way(cur: &[u8], want: &[u8]) -> bool {
+    cur.iter().zip(want).all(|(&c, &w)| c & w == w)
+}
+
+fn bits_off(a: &[u8], b: &[u8]) -> u32 {
+    a.iter().zip(b).map(|(x, y)| (x ^ y).count_ones()).sum()
+}
+
+/// the older chip (#19) shows its 128 KiB twice in a read: two reads of the same cells. a bit that reads set
+/// in only one of them is a weak cell, so it's taken as cleared. a 128 KiB file counts as both
+pub fn and_halves(img: &[u8]) -> Vec<u8> {
+    let half = CHIP_SIZE / 2;
+    let lo: Vec<u8> = if img.len() >= CHIP_SIZE && !blank(&img[half..CHIP_SIZE]) {
+        img[..half].iter().zip(&img[half..CHIP_SIZE]).map(|(a, b)| a & b).collect()
+    } else {
+        img[..half].to_vec()
+    };
+    lo.iter().chain(&lo).copied().collect()
+}
+
 /// write and verify. 0 done, 5 some sectors failed (run again), 6 bootloader or ISP block changed, or on the
-/// older chip (chip.verify_all) a sector that wasn't written
+/// older chip (chip.verify_all) a sector that wasn't written and couldn't be put back
 pub fn write(chip: &mut Chip, reference: &[u8], sectors: &[usize], mut progress: Option<&mut dyn FnMut(usize, usize)>) -> R<i32> {
     say!("== writing {} sectors", sectors.len());
     let prot0 = protected(chip)?;
+    let old = chip.verify_all.is_some();
+    // the older chip: a sector that reads blank, or boot code that a put back left half done, is only
+    // programmed. the ones that need an erase go first, so a wider erase can't take one programmed before it
+    let mut order = Vec::new();
+    for &s in sectors {
+        let fill = old && {
+            let cur = chip.read_sector(s)?;
+            blank(&cur) || (s < 0x2000 && on_its_way(&cur, &reference[s..s + SECTOR]))
+        };
+        order.push((s, fill));
+    }
+    order.sort_by_key(|&(_, fill)| fill);
     let t = hooks::now();
     let mut failed = Vec::new();
-    for (i, &s) in sectors.iter().enumerate() {
+    for (i, &(s, fill)) in order.iter().enumerate() {
         let i = i + 1;
-        if !chip.write_sector(s, &reference[s..s + SECTOR])? {
+        let d = &reference[s..s + SECTOR];
+        let ok = if fill { chip.fill(s, d)? } else { chip.write_sector(s, d)? };
+        if !ok {
             failed.push(s);
         }
         if let Some(p) = progress.as_mut() {
@@ -133,6 +173,9 @@ pub fn write(chip: &mut Chip, reference: &[u8], sectors: &[usize], mut progress:
         }
     }
     say!("== verify");
+    if old {
+        return verify_older(chip, reference, sectors, &prot0, &failed);
+    }
     let mut bad = Vec::new();
     for &s in sectors {
         if chip.read_sector(s)? != reference[s..s + SECTOR] {
@@ -145,46 +188,102 @@ pub fn write(chip: &mut Chip, reference: &[u8], sectors: &[usize], mut progress:
     if prot != prot0 {
         return Ok(6);
     }
-    let older = "don't run clear again, it would read what's on the chip now. open an issue with this text and the backup, it has everything. the boot code and the ISP block are untouched, so the chip stays in upgrade mode.";
-    if let Some((lo, hi)) = chip.verify_all {
-        // an erase that wipes more than its 1 KiB leaves the sectors around it empty, and those weren't written.
-        // a few bits off is a weak cell reading differently, that's not from this write
-        let now = chip.read_range(lo, hi)?;
-        let (mut wiped, mut other) = (Vec::new(), Vec::new());
-        for s in (lo..hi).step_by(SECTOR).filter(|s| !sectors.contains(s)) {
-            let want = &reference[s..s + SECTOR];
-            match now.get(s - lo..s - lo + SECTOR) {
-                Some(cur) if cur == want => {}
-                Some(cur) if cur.iter().all(|&b| b == 0xFF) => wiped.push(s),
-                Some(cur) => {
-                    let bits: u32 = cur.iter().zip(want).map(|(a, b)| (a ^ b).count_ones()).sum();
-                    if bits <= MAX_LEAK_BITS {
-                        say!("  {s:#07x}: {bits} bit(s) read differently than before the write. a weak cell, that's not from this write");
-                    } else {
-                        other.push(s);
-                    }
+    if !bad.is_empty() || !failed.is_empty() {
+        say!("some sectors failed. Run the same command again, nothing is lost while the ISP block is alive.");
+        return Ok(5);
+    }
+    say!("done. The controller loads the new app at its next restart: wait up to 10 minutes or power the laptop off and on.");
+    Ok(0)
+}
+
+fn sector_list(v: &[usize]) -> String {
+    let more = if v.len() > 8 { format!(" and {} more", v.len() - 8) } else { String::new() };
+    format!("{}{more}", join(v.iter().take(8).map(|s| format!("{s:#x}")), ", "))
+}
+
+/// the older chip (#19): everything under the ISP block is read back and compared with what should be there.
+/// that's `reference` for what was written and for the app, and for boot code that wasn't written, the read
+/// just before writing together with `reference` (a bit set in only one of them is a weak cell). whatever
+/// reads blank and shouldn't, a wider erase took: it's programmed back, boot code first. the ISP block must
+/// read the same as before
+fn verify_older(chip: &mut Chip, reference: &[u8], sectors: &[usize], prot0: &[u8], failed: &[usize]) -> R<i32> {
+    let top = ISP_BLOCK.0;
+    let isp_same = chip.read_range(ISP_BLOCK.0, ISP_BLOCK.1)? == prot0[0x2000..];
+    say!("  ISP block untouched: {}", if isp_same { "yes" } else { "NO, IT CHANGED. Do not power off, report this." });
+    if !isp_same {
+        return Ok(6);
+    }
+    let want = |s: usize| -> Vec<u8> {
+        let r = &reference[s..s + SECTOR];
+        if s < 0x2000 && !sectors.contains(&s) {
+            r.iter().zip(&prot0[s..s + SECTOR]).map(|(a, b)| a & b).collect()
+        } else {
+            r.to_vec()
+        }
+    };
+    let now = chip.read_range(0, top)?;
+    let (mut wiped, mut bad, mut other) = (Vec::new(), Vec::new(), Vec::new());
+    for s in (0..top).step_by(SECTOR) {
+        let (cur, w) = (&now[s..s + SECTOR], want(s));
+        if cur == w {
+            continue;
+        }
+        let written = sectors.contains(&s);
+        // blank after it was written fine: a later erase took it again
+        if blank(cur) && !(written && failed.contains(&s)) {
+            wiped.push(s);
+        } else if written {
+            bad.push(s);
+        } else if on_its_way(cur, &w) && bits_off(cur, &w) <= MAX_LEAK_BITS {
+            say!("  {s:#07x}: {} bit(s) read differently than before the write. a weak cell, that's not from this write", bits_off(cur, &w));
+        } else {
+            other.push(s);
+        }
+    }
+    let mut lost = Vec::new();
+    if !wiped.is_empty() {
+        let boot = wiped.iter().any(|&s| s < 0x2000);
+        say!("  one erase on this chip wipes more than 1 KiB: {} read blank afterwards{}", sector_list(&wiped), if boot { ", the boot code among them" } else { "" });
+        say!("  putting them back from what was there before the write (programming only, no erase)");
+        for (i, &s) in wiped.iter().enumerate() {
+            match chip.fill(s, &want(s)) {
+                Ok(true) => {}
+                Ok(false) => lost.push(s),
+                Err(_) => {
+                    say!("  the chip stopped answering");
+                    lost.extend(&wiped[i..]);
+                    break;
                 }
-                None => other.push(s),
             }
         }
-        if !wiped.is_empty() {
-            say!("  sectors erased without being written: {}", join(wiped.iter().take(8).map(|s| format!("{s:#x}")), ", "));
-            say!("one erase on this chip wipes more than 1 KiB. {older}");
-            return Ok(6);
+        if lost.is_empty() {
+            say!("  put back, all of them read back right");
+        } else {
+            say!("  NOT put back: {}", sector_list(&lost));
         }
-        if !other.is_empty() {
-            say!("  sectors that changed without being written: {}", join(other.iter().take(8).map(|s| format!("{s:#x}")), ", "));
-            say!("{older}");
-            return Ok(6);
-        }
+    }
+    say!("  written sectors : {}", if bad.is_empty() { "OK".to_string() } else { format!("MISMATCH {}", sector_list(&bad)) });
+    let again = "run the same command again: it finds the backup saved at the start and finishes from it. if that doesn't work either, open an issue with this text and that backup.";
+    let next = if other.is_empty() { again } else { "don't run clear again, it would read what's on the chip now. open an issue with this text and the backup, it has everything." };
+    if !other.is_empty() {
+        say!("  sectors that changed without being written: {}", sector_list(&other));
+    }
+    let boot_bad = other.iter().chain(&lost).chain(&bad).any(|&s| s < 0x2000);
+    let boot_written = wiped.iter().chain(sectors).any(|&s| s < 0x2000);
+    say!("  boot code       : {}", if boot_bad { "NOT WHOLE. Do not power off or restart the laptop." } else if boot_written { "whole again" } else { "untouched" });
+    if boot_bad {
+        say!("the chip runs from the ISP block until it restarts, and with the boot code like this it won't start after. it may restart by itself within 10 minutes, so right away: {next}");
+        return Ok(6);
+    }
+    if !lost.is_empty() || !other.is_empty() {
+        say!("the boot code and the ISP block are fine, so the chip stays in upgrade mode. {next}");
+        return Ok(6);
+    }
+    if wiped.is_empty() {
         say!("  the rest of the app is unchanged");
     }
     if !bad.is_empty() || !failed.is_empty() {
-        if chip.verify_all.is_some() {
-            say!("the sector didn't take. {older}");
-        } else {
-            say!("some sectors failed. Run the same command again, nothing is lost while the ISP block is alive.");
-        }
+        say!("the sector didn't take. {again}");
         return Ok(5);
     }
     say!("done. The controller loads the new app at its next restart: wait up to 10 minutes or power the laptop off and on.");
@@ -232,6 +331,113 @@ pub fn user_home() -> String {
     #[cfg(not(windows))]
     let h = std::env::var("HOME");
     h.unwrap_or_else(|_| "~".into())
+}
+
+/// `img` with the bits at `want` cleared, if its app adds up after that. a spot without bits gets the one bit
+/// the checksum is off by, the way clear works it out
+fn cleared(img: &[u8], slot: Slot, want: &[(usize, Option<u8>)]) -> Option<Vec<u8>> {
+    let mut f = img.to_vec();
+    for &(a, bits) in want {
+        if let Some(b) = bits {
+            if f[a] & b != b {
+                return None;
+            }
+            f[a] &= !b;
+        }
+    }
+    let open: Vec<usize> = want.iter().filter(|w| w.1.is_none()).map(|w| w.0).collect();
+    if let [a] = open[..] {
+        let (_, stored, calc) = slot_ok(&f, slot);
+        let extra = stored.wrapping_sub(calc);
+        if extra.count_ones() != 1 || extra >= 0x100 || f[a] & extra as u8 == 0 {
+            return None;
+        }
+        f[a] &= !(extra as u8);
+    } else if open.len() > 1 {
+        return None;
+    }
+    slot_ok(&f, slot).0.then_some(f)
+}
+
+/// the older chip (#19): the newest backup in the home folder that this chip is an unfinished clear of, with
+/// the sectors that clear left blank or half programmed. a backup counts when
+/// - its app, with the bits cleared, adds up: it's whole, not a copy of a chip that was half written itself
+/// - every 1 KiB of the chip is the same as in it, blank, partly programmed toward it (bytes still FF), or a
+///   few bits off that read set (a weak cell, left as it is). the bytes with the bits are left out
+/// - something is missing, else it's no help
+fn unfinished_from(img: &[u8], want: &[(usize, Option<u8>)]) -> Option<(String, Vec<u8>, Vec<usize>)> {
+    let half = CHIP_SIZE / 2;
+    if img.len() < CHIP_SIZE {
+        return None;
+    }
+    let chip = and_halves(img);
+    let spot = |i: usize| want.iter().any(|w| w.0 == i);
+    // itefix-backup-<stamp>.bin, then <stamp>_2.bin, _3.bin ... newest last
+    let mut files: Vec<(String, u32, std::path::PathBuf)> = std::fs::read_dir(user_home())
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            let n = p.file_name()?.to_str()?.strip_prefix("itefix-backup-")?.strip_suffix(".bin")?.to_string();
+            let (stamp, k) = match n.split_once('_') {
+                Some((s, k)) => (s.to_string(), k.parse().ok()?),
+                None => (n, 1),
+            };
+            Some((stamp, k, p))
+        })
+        .collect();
+    files.sort();
+    'files: for (_, _, p) in files.into_iter().rev() {
+        let Ok(f) = std::fs::read(&p) else { continue };
+        if f.len() < half {
+            continue;
+        }
+        let up = if f.len() >= CHIP_SIZE { &f[half..CHIP_SIZE] } else { &f[..half] };
+        let b = and_halves(&[&f[..half], up].concat());
+        let Some(slot) = old_layout(&b) else { continue };
+        if cleared(&b, slot, want).is_none() {
+            continue;
+        }
+        let mut missing = Vec::new();
+        for s in (0..half).step_by(SECTOR) {
+            let (cur, was) = (&chip[s..s + SECTOR], &b[s..s + SECTOR]);
+            if cur == was {
+                continue;
+            }
+            if blank(cur) {
+                if s >= ISP_BLOCK.0 {
+                    continue 'files;
+                }
+                missing.push(s);
+                continue;
+            }
+            let (mut unprogrammed, mut weak) = (false, 0);
+            for k in (0..SECTOR).filter(|&k| !spot(s + k)) {
+                let (c, w) = (cur[k], was[k]);
+                if c == w {
+                    continue;
+                }
+                if c & w != w {
+                    continue 'files;
+                }
+                if c == 0xFF {
+                    unprogrammed = true;
+                } else {
+                    weak += (c ^ w).count_ones();
+                }
+            }
+            if weak > MAX_LEAK_BITS || (unprogrammed && s >= ISP_BLOCK.0) {
+                continue 'files;
+            }
+            if unprogrammed {
+                missing.push(s);
+            }
+        }
+        if !missing.is_empty() {
+            return Some((p.to_string_lossy().into_owned(), b, missing));
+        }
+    }
+    None
 }
 
 /// a copy of the chip in the home folder, never over an older one
@@ -613,12 +819,28 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
     // the older ITE8291 (#19) has one app and no slot table: app A twice in the Descriptor, which only goes
     // to plan below with "A". its ISP block never had a write from itefix, so only the sectors with the
     // bits get erased, not the whole app, and the whole app is read back after
+    let mut back = None;
     let (d, old) = match describe(&img, "your chip") {
         Some(d) => (d, false),
-        None => match old_layout(&img) {
-            Some(s) => (Descriptor { offset: s.2, slots: [s, s], select: 0, chip_id: 0 }, true),
-            None => return Err(die("this keyboard chip has a layout itefix doesn't know. nothing was written.", 4)),
-        },
+        None => {
+            // a header sector an earlier clear left blank hides the layout, its backup still has it
+            let isp = &img[ISP_BLOCK.0..ISP_BLOCK.1];
+            let lay = old_layout(&img).or_else(|| {
+                if !isp.windows(11).any(|w| w == b"ITE8291-BBK") {
+                    return None;
+                }
+                back = unfinished_from(&img, &want);
+                let lay = back.as_ref().and_then(|(_, b, _)| old_layout(b));
+                if lay.is_some() {
+                    say!("  the header at 0x2000 reads blank, an earlier clear didn't finish. the backup it saved has it: the older ITE8291 layout, one app");
+                }
+                lay
+            });
+            match lay {
+                Some(s) => (Descriptor { offset: s.2, slots: [s, s], select: 0, chip_id: 0 }, true),
+                None => return Err(die("this keyboard chip has a layout itefix doesn't know. nothing was written.", 4)),
+            }
+        }
     };
     let apps = if old { &d.slots[..1] } else { &d.slots[..] };
     let slot_of = |a: usize| apps.iter().position(|s| s.0 <= a && a <= s.1);
@@ -640,10 +862,26 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
             let only = if old { format!("the app ({:#x}-{:#x} on this chip)", apps[0].2, apps[0].1) } else { "app A or B".to_string() };
             return Err(die(format!("{a:#x} {what}. itefix only clears bits inside {only}. nothing was written."), 4));
         }
-        // a sector that was erased and never programmed, from an earlier try that didn't finish: its bytes all
-        // read FF, so the bit looks set and the checksum way off. say that, not "that's not the leak"
+    }
+    // an earlier clear that didn't finish leaves blank or half written sectors. the backup it saved before
+    // writing has what belongs there, and with that as the source the bits are cleared the same way
+    if old && back.is_none() {
+        back = unfinished_from(&img, &want);
+    }
+    // on the older chip a read shows every cell twice, a bit set in only one of them is a weak cell
+    let now = if old { and_halves(&img) } else { img.clone() };
+    let base: &[u8] = back.as_ref().map_or(&now, |(_, b, _)| b);
+    if let Some((p, _, _)) = &back {
+        say!("  an earlier clear didn't finish on this chip. picking it up from {p}, the backup it saved before writing");
+    }
+    if old && back.is_none() && blank(&img[..SECTOR]) {
+        return Err(die("the boot code at 0x0 reads blank: an earlier write took it, and there's no backup from before that which fits this chip. nothing was written. Do not power off or restart the laptop, the chip runs from the ISP block until it restarts and won't start after. open an issue with this text and every itefix-backup file you have.", 4));
+    }
+    for &(a, _) in &want {
+        // still blank without a backup: its bytes all read FF, so the bit looks set and the checksum way off.
+        // say that, not "that's not the leak"
         let s = a / SECTOR * SECTOR;
-        if old && img[s..s + SECTOR].iter().all(|&b| b == 0xFF) {
+        if old && blank(&base[s..s + SECTOR]) {
             return Err(die(format!("the 1 KiB at {s:#x} is empty, an earlier write there didn't finish. nothing was written. open an issue with this text and your first backup, it has what belongs there."), 4));
         }
     }
@@ -656,13 +894,13 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
             Some(b) => b,
             None => {
                 let i = slot_of(a).unwrap();
-                let (_, stored, calc) = slot_ok(&img, d.slots[i]);
+                let (_, stored, calc) = slot_ok(base, d.slots[i]);
                 let extra = stored.wrapping_sub(calc);
                 if extra == 0 {
                     return Err(die(format!("app {}'s checksum is already right, there's no leaked bit in it to clear. nothing was written.", ab(i)), 2));
                 }
                 let alone = want.iter().filter(|w| slot_of(w.0) == Some(i)).count() == 1;
-                if !(alone && extra.count_ones() == 1 && extra < 0x100 && img[a] & extra as u8 != 0) {
+                if !(alone && extra.count_ones() == 1 && extra < 0x100 && base[a] & extra as u8 != 0) {
                     let example: Vec<String> = want
                         .iter()
                         .map(|w| match w.1 {
@@ -678,19 +916,20 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
         if bits == 0 {
             return Err(die(format!("{a:#x}:00 has nothing to clear. nothing was written."), 2));
         }
-        if img[a] & bits != bits {
-            return Err(die(format!("at {a:#x} your chip has {:02x}, bits {bits:02x} are not set there. nothing was written.", img[a]), 4));
+        if base[a] & bits != bits {
+            let whose = if back.is_some() { "the backup has" } else { "your chip has" };
+            return Err(die(format!("at {a:#x} {whose} {:02x}, bits {bits:02x} are not set there. nothing was written.", base[a]), 4));
         }
         spots.push((a, bits));
     }
     say!("== clearing");
-    let mut fixed = img.clone();
+    let mut fixed = base.to_vec();
     let mut touched = BTreeSet::new();
     for &(a, bits) in &spots {
         fixed[a] &= !bits;
         let i = slot_of(a).unwrap();
         touched.insert(i);
-        say!("  {a:#x}: {:02x} -> {:02x} (app {})", img[a], fixed[a], ab(i));
+        say!("  {a:#x}: {:02x} -> {:02x} (app {})", base[a], fixed[a], ab(i));
     }
     for &i in &touched {
         let (ok, stored, calc) = slot_ok(&fixed, d.slots[i]);
@@ -699,23 +938,46 @@ pub fn cmd_clear(spots: &[String], yes: bool) -> R<i32> {
         }
         say!("  app {}: checksum OK after clearing", ab(i));
     }
-    let p = save_backup(&img)?;
-    say!("  backup saved: {p}  (keep it, it's a copy of your chip)");
+    if back.is_none() {
+        let p = save_backup(&img)?;
+        say!("  backup saved: {p}  (keep it, it's a copy of your chip)");
+    }
     let slots: String = touched.iter().map(|&i| ab(i)).collect();
     let with_bits = |s: &usize| spots.iter().any(|&(a, _)| (*s..*s + SECTOR).contains(&a));
-    chip.writable = touched.iter().flat_map(|&i| slot_sectors(d.slots[i])).filter(|s| !old || with_bits(s)).collect();
-    let mut sectors = plan(&mut chip, &fixed, &d, &slots, false)?;
-    if old {
-        sectors.retain(with_bits);
-        say!("  older chip: only the sector(s) with the bits get erased and written, the rest of the app stays as it is");
-    }
-    let what = if old {
-        format!("erase and rewrite {} KiB ({})", sectors.len(), join(sectors.iter().map(|s| format!("{s:#x}")), ", "))
+    let (sectors, what) = if old {
+        // only what differs: the sectors with the bits, and the ones an earlier clear left blank. everything
+        // else stays as it is, and is read back after (#19)
+        let mut sectors: BTreeSet<usize> = (0..ISP_BLOCK.0).step_by(SECTOR).filter(|s| with_bits(s) && now[*s..*s + SECTOR] != fixed[*s..*s + SECTOR]).collect();
+        sectors.extend(back.iter().flat_map(|(_, _, missing)| missing));
+        let sectors: Vec<usize> = sectors.into_iter().collect();
+        // erased and written: the app sectors that aren't blank. the boot code is never erased, only programmed
+        chip.writable = sectors.iter().copied().filter(|&s| s >= 0x2000).collect();
+        let (fill, erase): (Vec<usize>, Vec<usize>) = sectors.iter().partition(|&&s| {
+            let cur = &now[s..s + SECTOR];
+            blank(cur) || (s < 0x2000 && on_its_way(cur, &fixed[s..s + SECTOR]))
+        });
+        let list = |v: &[usize]| format!("{} KiB ({})", v.len(), join(v.iter().map(|s| format!("{s:#x}")), ", "));
+        let mut parts = Vec::new();
+        if !erase.is_empty() {
+            parts.push(format!("erase and rewrite {}", list(&erase)));
+        }
+        if !fill.is_empty() {
+            let boot = if fill.iter().any(|&s| s < 0x2000) { ", the boot code among them" } else { "" };
+            parts.push(format!("program {} that read blank or half written{boot}, without erasing", list(&fill)));
+        }
+        say!("  older chip: only {} get written, the rest of the app stays as it is",
+             if back.is_some() { "the sectors with the bits and the blank ones" } else { "the sector(s) with the bits" });
+        (sectors, format!("{} with those bits cleared", parts.join(" and ")))
     } else {
-        format!("rewrite app {}", join(slots.chars(), " and "))
+        chip.writable = touched.iter().flat_map(|&i| slot_sectors(d.slots[i])).collect();
+        let sectors = plan(&mut chip, &fixed, &d, &slots, false)?;
+        let what = format!("rewrite app {} with those bits cleared ({} sectors)", join(slots.chars(), " and "), sectors.len());
+        (sectors, what)
     };
-    let n = if old { String::new() } else { format!(" ({} sectors)", sectors.len()) };
-    confirm(yes, &format!("\nabout to {what} with those bits cleared{n}. Laptop on AC power, don't close the lid."))?;
+    if sectors.is_empty() {
+        return Err(die("the chip already has all of that, there's nothing to write. nothing was written.", 2));
+    }
+    confirm(yes, &format!("\nabout to {what}. Laptop on AC power, don't close the lid."))?;
     if old {
         chip.verify_all = Some((0x2000, ISP_BLOCK.0));
     }

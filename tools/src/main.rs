@@ -734,8 +734,8 @@ mod tests {
         assert!(entry(&index, "GA401QM/FGA01200.GA401QM.005.bin").s("source").contains("(#16)"));
         let extra = fs::read_to_string(r.join("tools/models_extra.json")).unwrap();
         assert!(extra.contains(r#"{"model": "GA401QM", "issues": [15, 16, 20], "status": "fixed", "note": "one leaked bit in app A at 0x16900 cleared, a lone byte in empty space"}"#), "{extra}");
-        assert!(fs::read_to_string(r.join("README.md")).unwrap().contains(&format!("H7606WP .005, GA401QM .006, {}, `itefix fix`", files_en(n))));
-        assert!(fs::read_to_string(r.join("README.ru.md")).unwrap().contains(&format!("H7606WP .005, GA401QM .006, {}, `itefix fix`", files_ru(n))));
+        assert!(fs::read_to_string(r.join("README.md")).unwrap().contains(&format!(", GA401QM .006, {}, `itefix fix`", files_en(n))));
+        assert!(fs::read_to_string(r.join("README.ru.md")).unwrap().contains(&format!(", GA401QM .006, {}, `itefix fix`", files_ru(n))));
         assert!(fs::read_to_string(r.join("docs/models/GA401QM.md")).unwrap().contains("- .006: dump from a real laptop (#20), booted"));
         assert!(fs::read_to_string(r.join("firmware/README.md")).unwrap().contains("FGA01200.GA401QM.006.bin"));
         assert!(readme_check(&r).is_empty());

@@ -117,6 +117,7 @@ you don't have to pick anything by hand. `sudo itefix fix` (Windows: `itefix fix
 | GU603ZM | .004 | [FGA01300.GU603ZM.004.bin](GU603ZM/FGA01300.GU603ZM.004.bin) | dump from a real laptop (#20), one leaked bit in app A fixed, booted | OK | blank |
 | GU603ZM | .404 | [FGA01300.GU603ZM.404.bin](GU603ZM/FGA01300.GU603ZM.404.bin) | dump from a real laptop (#13), one leaked bit in app A fixed, booted | OK | blank |
 | GU605 | .415 | [FGA00000.GU605.415.bin](GU605/FGA00000.GU605.415.bin) | dump from a real laptop | OK | BAD |
+| GV601RW | .402 | [FGA01300.GV601RW.402.bin](GV601RW/FGA01300.GV601RW.402.bin) | dump from a real laptop (#18), one leaked bit in app A fixed, booted | OK | blank |
 | GX650PZ | .304 | [FGA01400.GX650PZ.304.bin](GX650PZ/FGA01400.GX650PZ.304.bin) | dump from a real laptop (#14), one leaked bit in app A fixed, booted | OK | blank |
 | H7606WP | .005 | [FGA00000.H7606WP.005.bin](H7606WP/FGA00000.H7606WP.005.bin) | dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted | OK | OK |
 <!-- index:end -->

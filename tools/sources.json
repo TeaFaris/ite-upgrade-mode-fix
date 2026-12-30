@@ -6,5 +6,6 @@
  {"path": "GU603ZM/", "source": "dump from a real laptop (#13), one leaked bit in app A fixed, booted"},
  {"path": "GX650PZ/", "source": "dump from a real laptop (#14), one leaked bit in app A fixed, booted"},
  {"path": "GA401QM/", "source": "dump from a real laptop (#16), one leaked bit in app A fixed, booted"},
- {"path": "H7606WP/", "source": "dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted"}
+ {"path": "H7606WP/", "source": "dump from a real laptop (#3), half written app A rewritten from the official ASUS CFU payload, booted"},
+ {"path": "GV601RW/FGA01300.GV601RW.402.bin", "source": "dump from a real laptop (#18), one leaked bit in app A fixed, booted"}
 ]

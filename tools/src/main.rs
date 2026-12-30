@@ -142,7 +142,7 @@ fn index(r: &Path) -> i32 {
 // ------------------------------------------------------------------------------------------ pages
 
 /// model code prefix: what ASUS sells it as. longest prefix wins
-const FAMILIES: [(&str, &str); 20] = [
+const FAMILIES: [(&str, &str); 21] = [
     ("G614", "ROG Strix G16"),
     ("G615", "ROG Strix G16"),
     ("G814", "ROG Strix G18"),
@@ -161,6 +161,7 @@ const FAMILIES: [(&str, &str); 20] = [
     ("GU603V", "ROG Zephyrus G16"),
     ("GU605", "ROG Zephyrus G16"),
     ("GX650", "ROG Zephyrus Duo 16"),
+    ("GV601", "ROG Flow X16"),
     ("H7606", "ProArt P16"),
     ("", ""),
 ];

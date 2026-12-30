@@ -1050,6 +1050,16 @@
   "app_b": "BAD"
  },
  {
+  "model": "GV601RW",
+  "version": "402",
+  "file": "GV601RW/FGA01300.GV601RW.402.bin",
+  "sha256": "bd9dcac10359d68ac8f596afcf9e7ffd867fba221b357e6c87ca65ce12dbcee9",
+  "boot_sha256": "add2b092f3abb1202df8e0f6699d8bf733ebb62dd2b4982b2286f1f197d43b96",
+  "source": "dump from a real laptop (#18), one leaked bit in app A fixed, booted",
+  "app_a": "OK",
+  "app_b": "blank"
+ },
+ {
   "model": "GX650PZ",
   "version": "304",
   "file": "GX650PZ/FGA01400.GX650PZ.304.bin",

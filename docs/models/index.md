@@ -10,6 +10,8 @@ every laptop I know something about. if yours isn't here, run itefix anyway: it 
 
 **ProArt P16:** [H7606WI](H7606WI.html), [H7606WP](H7606WP.html)
 
+**ROG Flow X16:** [GV601RW](GV601RW.html)
+
 **ROG Strix G16:** [G614FM](G614FM.html), [G614FP](G614FP.html), [G614FR](G614FR.html), [G614JI](G614JI.html), [G614JJ](G614JJ.html), [G614JU](G614JU.html), [G614JV](G614JV.html), [G614JZ](G614JZ.html), [G614PM](G614PM.html), [G614PP](G614PP.html), [G614PR](G614PR.html), [G615JM](G615JM.html), [G615JMR](G615JMR.html), [G615JPR](G615JPR.html), [G615LM](G615LM.html), [G615LP](G615LP.html), [G615LR](G615LR.html), [G615LW](G615LW.html)
 
 **ROG Strix G17:** [G713PI](G713PI.html), [G713PU](G713PU.html), [G713PV](G713PV.html), [G713QR](G713QR.html)
